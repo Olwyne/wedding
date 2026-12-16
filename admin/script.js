@@ -1,7 +1,7 @@
 import { initAuth } from './auth.js?v=1';
 import { renderDashboardTab } from './dashboard.js?v=10';
 import { renderBlocksTab } from './blocks.js?v=15';
-import { renderGuestsTab } from './guests.js?v=20';
+import { renderGuestsTab } from './guests.js?v=21';
 import { renderTablesTab } from './tables.js?v=5';
 import { renderVendorsTab } from './vendors.js?v=15';
 import { renderBudgetTab } from './budget.js?v=12';
