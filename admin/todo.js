@@ -9,8 +9,11 @@ import { loadTasks, escapeHtml, STATUS_LABELS, MILESTONES, openTaskPanel } from 
 
 const tasksCol = collection(db, 'tasks');
 
-let currentView = 'free';
-let currentFilter = 'all';
+let currentView = 'date';
+let currentFilter = 'todo';
+let showHidden = false;
+
+const hideBtn = (t) => `<button class="btn-secondary btn-hide-task" data-id="${t.id}" data-hide="${t.hidden ? '0' : '1'}">${t.hidden ? 'Réafficher' : 'Masquer'}</button>`;
 
 const STATUS_BADGE = { todo: 'badge-status-todo', in_progress: 'badge-status-progress', done: 'badge-status-done' };
 
@@ -78,21 +81,16 @@ function renderFreeView(tasks, guestsById, vendorsById, adminsById, editable) {
   };
   const assignedLabel = (t) => t.assignedTo ? (adminsById.get(t.assignedTo)?.email || '—') : '—';
 
-  const filtered = currentFilter === 'all' ? tasks : tasks.filter(t => t.status === currentFilter);
+  const filtered = tasks;
 
   return `
-    <div class="todo-filters">
-      ${FILTERS.map(([id, label]) =>
-        `<button class="filter-pill ${currentFilter === id ? 'filter-pill-active' : ''}" data-filter="${id}">${label}</button>`
-      ).join('')}
-    </div>
     <table class="admin-table">
       <thead>
         <tr><th></th><th>Titre</th><th>Statut</th><th>Échéance</th><th>Lié à</th><th>Assigné</th><th>Actions</th></tr>
       </thead>
       <tbody>
         ${filtered.length ? filtered.map(t => `
-          <tr>
+          <tr ${t.hidden ? 'style="opacity:.5"' : ''}>
             <td><input type="checkbox" class="task-quick-done" data-id="${t.id}" ${t.status === 'done' ? 'checked' : ''} ${editable ? '' : 'disabled'}></td>
             <td>${escapeHtml(t.title)}</td>
             <td><span class="badge ${STATUS_BADGE[t.status] || ''}">${STATUS_LABELS[t.status] || t.status}</span></td>
@@ -102,6 +100,7 @@ function renderFreeView(tasks, guestsById, vendorsById, adminsById, editable) {
             <td>${editable
               ? `<div class="table-actions">
                    <button class="btn-secondary btn-edit-task" data-id="${t.id}">Modifier</button>
+                   ${hideBtn(t)}
                    <button class="btn-danger btn-delete-task" data-id="${t.id}">Supprimer</button>
                  </div>`
               : ''}</td>
@@ -111,22 +110,41 @@ function renderFreeView(tasks, guestsById, vendorsById, adminsById, editable) {
     </table>`;
 }
 
+function renderKanbanView(tasks, editable) {
+  const card = (t) => `
+    <div class="kanban-card" draggable="${editable}" data-id="${t.id}" ${t.hidden ? 'style="opacity:.5"' : ''}>
+      <div class="kanban-card-title">${escapeHtml(t.title)}</div>
+      ${t.dueDate ? `<div class="kanban-card-meta">${escapeHtml(t.dueDate)}</div>` : ''}
+      ${editable ? `<div class="table-actions">
+        <button class="btn-secondary btn-edit-task" data-id="${t.id}">Modifier</button>
+        ${hideBtn(t)}
+        <button class="btn-danger btn-delete-task" data-id="${t.id}">Supprimer</button>
+      </div>` : ''}
+    </div>`;
+  return `<div class="kanban">${Object.entries(STATUS_LABELS).map(([status, label]) => {
+    const items = tasks.filter(t => t.status === status);
+    return `<div class="kanban-col" data-status="${status}">
+      <h4>${label} <span class="kanban-count">${items.length}</span></h4>
+      <div class="kanban-items">${items.map(card).join('')}</div>
+    </div>`;
+  }).join('')}</div>`;
+}
+
 function renderChecklistView(tasks, editable) {
-  const checklistTasks = tasks.filter(t => t.milestone);
+  const checklistTasks = tasks;
 
   if (!checklistTasks.length) {
-    return editable
-      ? '<button id="seed-checklist-btn" class="btn-primary">Générer la checklist type</button>'
-      : '<p style="padding:20px;color:var(--muted)">Aucun item de checklist.</p>';
+    return '<p class="empty-cell"><strong>Aucune tâche.</strong></p>';
   }
 
   const renderItem = (t) => `
-            <div class="checklist-item">
+            <div class="checklist-item" ${t.hidden ? 'style="opacity:.5"' : ''}>
               <input type="checkbox" class="task-quick-done" data-id="${t.id}" ${t.status === 'done' ? 'checked' : ''} ${editable ? '' : 'disabled'}>
               <span class="checklist-item-title ${t.status === 'done' ? 'checklist-item-done' : ''}">${escapeHtml(t.title)}</span>
               ${editable
                 ? `<div class="table-actions">
                      <button class="btn-secondary btn-edit-task" data-id="${t.id}">Modifier</button>
+                   ${hideBtn(t)}
                      <button class="btn-danger btn-delete-task" data-id="${t.id}">Supprimer</button>
                    </div>`
                 : ''}
@@ -173,6 +191,25 @@ function attachSharedHandlers(panel, tasks, editable, rerender) {
       rerender();
     })
   );
+  panel.querySelectorAll('.kanban-card').forEach(card =>
+    card.addEventListener('dragstart', e => e.dataTransfer.setData('text/plain', card.dataset.id))
+  );
+  panel.querySelectorAll('.kanban-col').forEach(col => {
+    col.addEventListener('dragover', e => { e.preventDefault(); col.classList.add('kanban-over'); });
+    col.addEventListener('dragleave', () => col.classList.remove('kanban-over'));
+    col.addEventListener('drop', async e => {
+      e.preventDefault();
+      const id = e.dataTransfer.getData('text/plain');
+      if (id) await updateDoc(doc(db, 'tasks', id), { status: col.dataset.status });
+      rerender();
+    });
+  });
+  panel.querySelectorAll('.btn-hide-task').forEach(btn =>
+    btn.addEventListener('click', async () => {
+      await updateDoc(doc(db, 'tasks', btn.dataset.id), { hidden: btn.dataset.hide === '1' });
+      rerender();
+    })
+  );
   panel.querySelectorAll('.task-quick-done').forEach(cb =>
     cb.addEventListener('change', async () => {
       await updateDoc(doc(db, 'tasks', cb.dataset.id), { status: cb.checked ? 'done' : 'todo' });
@@ -209,29 +246,48 @@ export async function renderTodoTab() {
     );
   }
 
+  const VIEWS = [['date', 'Par date'], ['list', 'Liste'], ['kanban', 'Kanban']];
   const viewToggle = `
     <div class="todo-view-toggle">
-      <button class="filter-pill ${currentView === 'free' ? 'filter-pill-active' : ''}" data-view="free">Liste libre</button>
-      <button class="filter-pill ${currentView === 'checklist' ? 'filter-pill-active' : ''}" data-view="checklist">Checklist</button>
+      ${VIEWS.map(([id, label]) => `<button class="filter-pill ${currentView === id ? 'filter-pill-active' : ''}" data-view="${id}">${label}</button>`).join('')}
     </div>`;
 
-  const body = currentView === 'free'
-    ? renderFreeView(tasks, guestsById, vendorsById, adminsById, editable)
-    : renderChecklistView(tasks, editable);
+  const hiddenCount = tasks.filter(t => t.hidden).length;
+  const visible = showHidden ? tasks : tasks.filter(t => !t.hidden);
+  const hiddenToggle = hiddenCount
+    ? `<p class="table-count"><button type="button" class="btn-secondary" id="toggle-hidden">${showHidden ? 'Cacher les tâches masquées' : `Afficher les tâches masquées (${hiddenCount})`}</button></p>`
+    : '';
+  const filterBar = currentView === 'kanban' ? '' : `
+    <div class="todo-filters">
+      ${FILTERS.map(([id, label]) =>
+        `<button class="filter-pill ${currentFilter === id ? 'filter-pill-active' : ''}" data-filter="${id}">${label}</button>`
+      ).join('')}
+    </div>`;
+  const seedBtn = editable && !tasks.some(t => t.milestone)
+    ? '<p><button id="seed-checklist-btn" class="btn-secondary">Générer la checklist type</button></p>'
+    : '';
 
-  panel.innerHTML = viewToggle + body;
+  const filtered = currentView === 'kanban' || currentFilter === 'all' ? visible : visible.filter(t => t.status === currentFilter);
+  const body = currentView === 'list'
+    ? renderFreeView(filtered, guestsById, vendorsById, adminsById, editable)
+    : currentView === 'kanban'
+      ? renderKanbanView(filtered, editable)
+      : renderChecklistView(filtered, editable);
+
+  panel.innerHTML = viewToggle + seedBtn + hiddenToggle + filterBar + body;
+  panel.querySelector('#toggle-hidden')?.addEventListener('click', () => { showHidden = !showHidden; renderTodoTab(); });
 
   panel.querySelectorAll('[data-view]').forEach(btn =>
     btn.addEventListener('click', () => { currentView = btn.dataset.view; renderTodoTab(); })
   );
 
-  if (currentView === 'free') {
+  {
     panel.querySelectorAll('[data-filter]').forEach(btn =>
       btn.addEventListener('click', () => { currentFilter = btn.dataset.filter; renderTodoTab(); })
     );
   }
 
-  if (currentView === 'checklist' && editable) {
+  if (editable) {
     const seedBtn = panel.querySelector('#seed-checklist-btn');
     if (seedBtn) {
       seedBtn.addEventListener('click', async () => {

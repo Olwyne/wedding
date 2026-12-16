@@ -25,15 +25,19 @@ async function loadBudgetDoc() {
   try {
     const snap = await getDoc(budgetDocRef);
     const data = snap.exists() ? snap.data() : {};
-    return { target: Number(data.target) || 0, categoryTargets: data.categoryTargets || {} };
+    return { target: Number(data.target) || 0, categoryTargets: data.categoryTargets || {}, hidden: data.hiddenCategories || [] };
   } catch (err) {
     console.error('loadBudgetDoc failed', err);
-    return { target: 0, categoryTargets: {} };
+    return { target: 0, categoryTargets: {}, hidden: [] };
   }
 }
 
 async function saveTarget(target) {
   await setDoc(budgetDocRef, { target }, { merge: true });
+}
+
+async function saveHidden(hidden) {
+  await setDoc(budgetDocRef, { hiddenCategories: hidden }, { merge: true });
 }
 
 async function saveCategoryTarget(category, categoryTargets, value) {
@@ -78,16 +82,18 @@ function renderTargetCell(key, value, editable, editingKeys) {
   return `
     <div class="budget-target-input">
       <input class="target-input" type="number" min="0" step="0.01" data-key="${escapeHtml(key)}" value="${value || ''}">
-      <button class="btn-secondary target-save-btn" data-key="${escapeHtml(key)}">Enregistrer</button>
+      <button class="btn-secondary target-save-btn" data-key="${escapeHtml(key)}"${value ? '' : ' hidden'}>Enregistrer</button>
     </div>`;
 }
+
+const EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><path d="m1 1 22 22"/></svg>';
 
 function renderCategoryTable(categoryStats, editable, editingKeys) {
   if (!categoryStats.length) return '';
   return `
     <div class="table-scroll"><table class="admin-table">
       <thead>
-        <tr><th>Catégorie</th><th>Cible</th><th>Engagé</th><th>Versé</th><th>Reste</th></tr>
+        <tr><th>Catégorie</th><th>Cible</th><th>Engagé</th><th>Versé</th><th>Reste</th>${editable ? '<th></th>' : ''}</tr>
       </thead>
       <tbody>
         ${categoryStats.map(c => `
@@ -97,6 +103,7 @@ function renderCategoryTable(categoryStats, editable, editingKeys) {
             <td>${fmtMoney(c.engaged)}</td>
             <td>${fmtMoney(c.paid)}</td>
             <td>${fmtMoney(c.engaged - c.paid)}</td>
+            ${editable ? `<td><button type="button" class="btn-icon hide-cat-btn" data-cat="${escapeHtml(c.category)}" title="Masquer cette ligne" aria-label="Masquer">${EYE_OFF}</button></td>` : ''}
           </tr>`).join('')}
       </tbody>
     </table></div>`;
@@ -117,7 +124,7 @@ export async function renderBudgetTab() {
     panel.innerHTML = `<p style="padding:20px;color:var(--danger)">Erreur : ${escapeHtml(err.message)}</p>`;
     return;
   }
-  let { target, categoryTargets } = budgetDoc;
+  let { target, categoryTargets, hidden } = budgetDoc;
 
   const totalEngaged = vendors
     .filter(v => ENGAGED_STATUSES.includes(v.status || 'contacted'))
@@ -144,8 +151,9 @@ export async function renderBudgetTab() {
   function renderView() {
     const pct = target > 0 ? Math.min(100, Math.round((totalPaid / target) * 100)) : 0;
     const over = target > 0 && totalPaid > target;
-    const categoryStats = computeCategoryStats(vendors, categoryTargets);
-    const totalCategoryTargets = categoryStats.reduce((sum, c) => sum + c.target, 0);
+    const allStats = computeCategoryStats(vendors, categoryTargets);
+    const categoryStats = allStats.filter(c => !hidden.includes(c.category));
+    const totalCategoryTargets = allStats.reduce((sum, c) => sum + c.target, 0);
     const categoryTargetsOverBudget = target > 0 && totalCategoryTargets > target;
 
     panel.innerHTML = `
@@ -165,14 +173,31 @@ export async function renderBudgetTab() {
         ${categoryTargetsOverBudget ? '<p class="budget-over-text budget-over-note">La somme des cibles par catégorie dépasse le budget cible global.</p>' : ''}
       </div>
       <h3 class="dashboard-subtitle">Par catégorie</h3>
-      ${renderCategoryTable(categoryStats, editable, editingKeys)}`;
+      ${renderCategoryTable(categoryStats, editable, editingKeys)}
+      ${editable && hidden.length ? `<p class="table-count" style="margin-top:10px">${hidden.length} ligne(s) masquée(s) · <button type="button" class="btn-secondary show-hidden-btn">Tout afficher</button></p>` : ''}`;
 
     if (!editable) return;
+
+    async function setHidden(next) {
+      try { await saveHidden(next); hidden = next; renderView(); }
+      catch (err) { showToast({ message: `Erreur : ${err.message}`, tone: 'error' }); }
+    }
+    panel.querySelectorAll('.hide-cat-btn').forEach(btn => {
+      btn.addEventListener('click', () => setHidden([...hidden, btn.dataset.cat]));
+    });
+    panel.querySelector('.show-hidden-btn')?.addEventListener('click', () => setHidden([]));
 
     panel.querySelectorAll('.target-edit-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         editingKeys.add(btn.dataset.key);
         renderView();
+      });
+    });
+
+    panel.querySelectorAll('.target-input').forEach(input => {
+      input.addEventListener('input', () => {
+        const btn = panel.querySelector(`.target-save-btn[data-key="${CSS.escape(input.dataset.key)}"]`);
+        btn.hidden = !input.value;
       });
     });
 

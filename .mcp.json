@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "wedding": {
+      "type": "http",
+      "url": "https://ruiyuan-sophie.vercel.app/api/mcp",
+      "headers": {
+        "Authorization": "Bearer ${MCP_API_KEY}"
+      }
+    }
+  }
+}

@@ -3,4 +3,4 @@ services:
     build: .
     ports:
       - "${PORT:-8090}:80"
-    restart: unless-stopped
+    restart: "no"

@@ -341,6 +341,12 @@ export async function renderGuestsTab() {
           ? filteredGuests.map(g => renderGuestRow(g, editable)).join('')
           : `<tr><td colspan="8" class="empty-cell"><strong>${guests.length > 0 ? 'Aucun invité ne correspond aux filtres.' : 'Aucun invité pour l\'instant.'}</strong>${guests.length > 0 ? '<br>Retirez un filtre pour revoir la liste.' : (editable ? '<br>Ajoutez le premier avec « + Ajouter un invité » : un lien d\'invitation personnel est créé pour lui.' : '')}</td></tr>`}
       </tbody>
+      ${filteredGuests.length ? `<tfoot><tr>
+        <td colspan="4">Total</td>
+        <td>${filteredGuests.reduce((n, g) => n + (g.rsvp?.adults ?? 0), 0)}</td>
+        <td>${filteredGuests.reduce((n, g) => n + (g.rsvp?.children ?? 0), 0)}</td>
+        <td colspan="2"></td>
+      </tr></tfoot>` : ''}
     </table></div>`;
 
   panel.querySelectorAll('.filter-dropdown-trigger').forEach(btn => {
