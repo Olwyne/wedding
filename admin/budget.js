@@ -134,16 +134,13 @@ function renderCategoryTable(categoryStats, editable, editingKeys) {
       <tbody>
         ${categoryStats.map(c => `
           <tr>
-            <td>${editable && editingKeys.has(`rename:${c.category}`)
-              ? `<form class="rename-cat-form" data-cat="${escapeHtml(c.category)}" style="display:flex;gap:6px"><input class="rename-cat-input" value="${escapeHtml(c.category)}" maxlength="60" required aria-label="Nouveau nom de la catégorie"><button type="submit" class="btn-secondary">Enregistrer</button></form>`
-              : escapeHtml(c.category)}</td>
+            <td>${escapeHtml(c.category)}</td>
             <td>${renderTargetCell(`category:${c.category}`, c.target, editable, editingKeys, false)}</td>
             <td>${fmtMoney(c.engaged)}</td>
             <td>${fmtMoney(c.paid)}</td>
             <td>${fmtMoney(c.engaged - c.paid)}</td>
             ${editable ? `<td>${actionMenu([
-              { cls: 'target-edit-btn', label: "Modifier l'objectif", attrs: `data-key="${escapeHtml(`category:${c.category}`)}"` },
-              ...(c.category === 'Autre' ? [] : [{ cls: 'rename-cat-btn', label: 'Renommer', attrs: `data-cat="${escapeHtml(c.category)}"` }]),
+              { cls: 'edit-cat-btn', label: 'Modifier', attrs: `data-cat="${escapeHtml(c.category)}"` },
               { cls: 'hide-cat-btn', label: 'Masquer', attrs: `data-cat="${escapeHtml(c.category)}"` },
               ...(c.category === 'Autre' ? [] : [{ cls: 'delete-cat-btn', label: 'Supprimer', danger: true, attrs: `data-cat="${escapeHtml(c.category)}"` }]),
             ])}</td>` : ''}
@@ -233,12 +230,12 @@ export async function renderBudgetTab() {
       </div>
       </div>
       <h3 class="dashboard-subtitle">Par catégorie</h3>
-      <div class="cat-toolbar" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <input type="search" class="cat-search" placeholder="Rechercher une catégorie" value="${escapeHtml(catFilter.q)}" aria-label="Rechercher une catégorie">
-          <select class="cat-filter" aria-label="Filtrer les catégories">${CAT_FILTERS.map(([v, l]) => `<option value="${v}"${catFilter.mode === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
+      <div class="filter-bar">
+        <input type="search" class="filter-search cat-search" placeholder="Rechercher une catégorie" value="${escapeHtml(catFilter.q)}" aria-label="Rechercher une catégorie">
+        <div class="filter-pills" role="group" aria-label="Filtrer les catégories">
+          ${CAT_FILTERS.map(([v, l]) => `<button type="button" class="filter-pill cat-filter-pill${catFilter.mode === v ? ' filter-pill-active' : ''}" data-mode="${v}" aria-pressed="${catFilter.mode === v}">${l}</button>`).join('')}
         </div>
-        ${editable ? '<button type="button" class="btn-primary add-cat-btn">+ Nouvelle catégorie</button>' : ''}
+        ${editable ? '<div class="filter-bar-end"><button type="button" class="btn-primary add-cat-btn">+ Nouvelle catégorie</button></div>' : ''}
       </div>
       ${renderCategoryTable(categoryStats, editable, editingKeys)}
       ${editable && hidden.length ? `<p class="table-count" style="margin-top:10px">${hidden.length} ligne(s) masquée(s) · <button type="button" class="btn-secondary show-hidden-btn">Tout afficher</button></p>` : ''}`;
@@ -256,7 +253,9 @@ export async function renderBudgetTab() {
       input.focus();
       input.setSelectionRange(input.value.length, input.value.length);
     });
-    panel.querySelector('.cat-filter').addEventListener('change', (e) => { catFilter.mode = e.target.value; renderView(); });
+    panel.querySelectorAll('.cat-filter-pill').forEach(btn => {
+      btn.addEventListener('click', () => { catFilter.mode = btn.dataset.mode; renderView(); });
+    });
 
     if (!editable) return;
 
@@ -267,24 +266,26 @@ export async function renderBudgetTab() {
     panel.querySelectorAll('.hide-cat-btn').forEach(btn => {
       btn.addEventListener('click', () => setHidden([...hidden, btn.dataset.cat]));
     });
-    panel.querySelector('.add-cat-btn').addEventListener('click', () => {
+    // Création (cat = null) ou modification (nom + objectif) d'une catégorie, dans le même panneau.
+    function openCategoryPanel(cat) {
+      const isNew = cat === null;
       const overlay = document.createElement('div');
       overlay.className = 'panel-overlay';
       const panelEl = document.createElement('div');
       panelEl.className = 'panel';
       panelEl.innerHTML = `
         <div class="panel-header">
-          <h3>Nouvelle catégorie</h3>
+          <h3>${isNew ? 'Nouvelle catégorie' : 'Modifier la catégorie'}</h3>
           <button type="button" class="btn-icon" id="panel-close" aria-label="Fermer">✕</button>
         </div>
         <form id="cat-form">
           <div class="panel-body">
-            <label class="field"><span>Nom</span><input id="cat-name" maxlength="60" required></label>
-            <label class="field"><span>Objectif (€)</span><input id="cat-target" type="number" min="0" step="0.01" placeholder="Optionnel"></label>
+            <label class="field"><span>Nom</span><input id="cat-name" maxlength="60" required value="${isNew ? '' : escapeHtml(cat)}"${cat === 'Autre' ? ' readonly' : ''}></label>
+            <label class="field"><span>Objectif (€)</span><input id="cat-target" type="number" min="0" step="0.01" placeholder="Optionnel" value="${isNew ? '' : (Number(categoryTargets[cat]) || '')}"></label>
           </div>
           <p id="cat-error" class="login-error" hidden></p>
           <div class="panel-footer">
-            <button type="submit" class="btn-primary">Créer</button>
+            <button type="submit" class="btn-primary">${isNew ? 'Créer' : 'Enregistrer'}</button>
             <button type="button" class="btn-secondary" id="panel-cancel">Annuler</button>
           </div>
         </form>`;
@@ -296,57 +297,38 @@ export async function renderBudgetTab() {
       panelEl.querySelector('#cat-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         const errorEl = panelEl.querySelector('#cat-error');
+        const fail = (msg) => { errorEl.textContent = msg; errorEl.hidden = false; };
         const name = panelEl.querySelector('#cat-name').value.trim();
         const value = Number(panelEl.querySelector('#cat-target').value) || 0;
         if (!name) return;
-        if (allStats.some(c => c.category.toLowerCase() === name.toLowerCase())) {
-          errorEl.textContent = `La catégorie « ${name} » existe déjà.`;
-          errorEl.hidden = false;
-          return;
+        if (allStats.some(c => c.category !== cat && c.category.toLowerCase() === name.toLowerCase())) {
+          return fail(`La catégorie « ${name} » existe déjà.`);
         }
-        const next = { categories: [...categoryList, name], ...(value ? { categoryTargets: { ...categoryTargets, [name]: value } } : {}) };
+        const rename = c => (c === cat ? name : c);
+        const next = isNew
+          ? { categories: [...categoryList, name], ...(value ? { categoryTargets: { ...categoryTargets, [name]: value } } : {}) }
+          : {
+              categories: categoryList.map(rename),
+              categoryTargets: { ...Object.fromEntries(Object.entries(categoryTargets).map(([k, val]) => [rename(k), val])), [name]: value },
+              hiddenCategories: hidden.map(rename),
+            };
         try {
           await updateDoc(budgetDocRef, next);
-        } catch (err) {
-          errorEl.textContent = `Erreur : ${err.message}`;
-          errorEl.hidden = false;
-          return;
-        }
+          if (!isNew && name !== cat) {
+            await Promise.all(vendors.filter(v => v.category === cat).map(v => updateDoc(doc(db, 'vendors', v.id), { category: name })));
+          }
+        } catch (err) { return fail(`Erreur : ${err.message}`); }
+        if (!isNew && name !== cat) vendors.forEach(v => { if (v.category === cat) v.category = name; });
         categoryList = next.categories;
         if (next.categoryTargets) categoryTargets = next.categoryTargets;
+        if (next.hiddenCategories) hidden = next.hiddenCategories;
         close();
         renderView();
       });
-    });
-    panel.querySelectorAll('.rename-cat-btn').forEach(btn => {
-      btn.addEventListener('click', () => { editingKeys.add(`rename:${btn.dataset.cat}`); renderView(); });
-    });
-    panel.querySelectorAll('.rename-cat-form').forEach(form => {
-      form.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const cat = form.dataset.cat;
-        const name = form.querySelector('input').value.trim();
-        if (name && name !== cat) {
-          if (allStats.some(c => c.category !== cat && c.category.toLowerCase() === name.toLowerCase())) {
-            showToast({ message: `La catégorie « ${name} » existe déjà.`, tone: 'error' });
-            return;
-          }
-          const rename = c => (c === cat ? name : c);
-          const next = {
-            categories: categoryList.map(rename),
-            categoryTargets: Object.fromEntries(Object.entries(categoryTargets).map(([k, val]) => [rename(k), val])),
-            hiddenCategories: hidden.map(rename),
-          };
-          try {
-            await updateDoc(budgetDocRef, next);
-            await Promise.all(vendors.filter(v => v.category === cat).map(v => updateDoc(doc(db, 'vendors', v.id), { category: name })));
-          } catch (err) { showToast({ message: `Erreur : ${err.message}`, tone: 'error' }); return; }
-          vendors.forEach(v => { if (v.category === cat) v.category = name; });
-          categoryList = next.categories; categoryTargets = next.categoryTargets; hidden = next.hiddenCategories;
-        }
-        editingKeys.delete(`rename:${cat}`);
-        renderView();
-      });
+    }
+    panel.querySelector('.add-cat-btn').addEventListener('click', () => openCategoryPanel(null));
+    panel.querySelectorAll('.edit-cat-btn').forEach(btn => {
+      btn.addEventListener('click', () => openCategoryPanel(btn.dataset.cat));
     });
     panel.querySelectorAll('.delete-cat-btn').forEach(btn => {
       btn.addEventListener('click', async () => {
