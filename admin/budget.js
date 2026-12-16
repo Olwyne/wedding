@@ -3,7 +3,7 @@ import { db } from '../firebase-init.js';
 import { doc, getDoc } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
 import { setDoc, updateDoc } from './audit.js?v=2';
 import { confirmDialog } from './ui-confirm.js?v=1';
-import { loadVendors, paidAmount, loadCategories } from './vendors.js?v=16';
+import { loadVendors, paidAmount, coveredAmount, loadCategories } from './vendors.js?v=17';
 import { canWrite } from './permissions.js?v=2';
 
 const budgetDocRef = doc(db, 'settings', 'budget');
@@ -56,7 +56,7 @@ function computeCategoryStats(vendors, categoryTargets, categoryList) {
     const cat = v.category || 'Autre';
     if (!byCategory[cat]) byCategory[cat] = { category: cat, engaged: 0, paid: 0 };
     if (!ENGAGED_STATUSES.includes(v.status || 'contacted')) return;
-    byCategory[cat].engaged += Number(v.total) || 0;
+    byCategory[cat].engaged += (Number(v.total) || 0) - coveredAmount(v);
     byCategory[cat].paid += paidAmount(v);
   });
   Object.keys(categoryTargets).forEach(cat => {
@@ -129,12 +129,16 @@ export async function renderBudgetTab() {
   }
   let { target, categoryTargets, hidden } = budgetDoc;
 
+  // La part prise en charge par un tiers est retirée de l'engagé / estimé et affichée à part.
+  const offered = vendors.filter(v => coveredAmount(v) > 0 && ENGAGED_STATUSES.includes(v.status || 'contacted'));
+  const totalOffered = offered.reduce((sum, v) => sum + coveredAmount(v), 0);
+  const offeredTitle = offered.map(v => `${v.name} : ${fmtMoney(coveredAmount(v))} (${v.coveredBy})`).join(', ');
   const totalEngaged = vendors
     .filter(v => ENGAGED_STATUSES.includes(v.status || 'contacted'))
-    .reduce((sum, v) => sum + (Number(v.total) || 0), 0);
+    .reduce((sum, v) => sum + (Number(v.total) || 0) - coveredAmount(v), 0);
   const totalPreferred = vendors
     .filter(v => v.status === 'candidat' && v.preferred)
-    .reduce((sum, v) => sum + (Number(v.total) || 0), 0);
+    .reduce((sum, v) => sum + (Number(v.total) || 0) - coveredAmount(v), 0);
   const totalEstimated = totalEngaged + totalPreferred;
   const totalPaid = vendors
     .filter(v => ENGAGED_STATUSES.includes(v.status || 'contacted'))
@@ -179,6 +183,7 @@ export async function renderBudgetTab() {
         <div class="budget-summary-row"><span>Total engagé</span><strong>${fmtMoney(totalEngaged)}</strong></div>
         <div class="budget-summary-row"><span>Total estimé</span><strong>${fmtMoney(totalEstimated)}</strong></div>
         <div class="budget-summary-row"><span>Total versé</span><strong>${fmtMoney(totalPaid)}</strong></div>
+        <div class="budget-summary-row"${offeredTitle ? ` title="${escapeHtml(offeredTitle)}"` : ''}><span>Offert par un tiers</span><strong>${fmtMoney(totalOffered)}</strong></div>
       </div>
       <div class="budget-summary">
         <h4 class="budget-card-title">Avancement</h4>

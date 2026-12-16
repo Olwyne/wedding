@@ -32,7 +32,7 @@ const VENDOR_SORT_FNS = {
   status:    v => v.status || 'contacted',
   total:     v => Number(v.total) || 0,
   paid:      v => paidAmount(v),
-  remaining: v => (Number(v.total) || 0) - paidAmount(v),
+  remaining: v => (Number(v.total) || 0) - coveredAmount(v) - paidAmount(v),
   dueDate:   v => v.dueDate || '',
 };
 
@@ -102,6 +102,14 @@ function fmtMoney(n) {
   return `${(Number(n) || 0).toFixed(2)} €`;
 }
 
+// Part prise en charge par un tiers : coveredAmount, ou la totalité si le tiers est nommé sans montant.
+export function coveredAmount(vendor) {
+  if (!vendor.coveredBy) return 0;
+  const total = Number(vendor.total) || 0;
+  const a = vendor.coveredAmount;
+  return a == null || a === '' ? total : Math.min(Number(a) || 0, total);
+}
+
 export function paidAmount(vendor) {
   return (vendor.payments || []).reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
 }
@@ -116,7 +124,7 @@ export async function loadVendors() {
 function renderVendorRow(v, editable) {
   const status = STATUS_LABELS[v.status] ? v.status : 'contacted';
   const paid = paidAmount(v);
-  const remaining = (Number(v.total) || 0) - paid;
+  const remaining = (Number(v.total) || 0) - coveredAmount(v) - paid;
   const preferredCell = status === 'candidat'
     ? (v.preferred
         ? '<span class="badge badge-preferred">★ Préféré</span>'
@@ -128,7 +136,7 @@ function renderVendorRow(v, editable) {
   return `
     <tr>
       <td>${escapeHtml(v.category || '')}</td>
-      <td>${escapeHtml(v.name || '')}</td>
+      <td>${escapeHtml(v.name || '')}${v.coveredBy ? `<br><small style="color:var(--muted)">Pris en charge par ${escapeHtml(v.coveredBy)} (${fmtMoney(coveredAmount(v))})</small>` : ''}</td>
       <td><span class="badge ${STATUS_BADGE[status]}">${STATUS_LABELS[status]}</span></td>
       <td>${preferredCell}</td>
       <td>${fmtMoney(v.total)}</td>
@@ -315,6 +323,8 @@ function openVendorPanel(id, vendors) {
         </select>
       </label>
       <label class="field"><span>Total prévu (€)</span><input id="v-total" type="number" min="0" step="0.01" value="${vendor?.total ?? ''}"></label>
+      <label class="field"><span>Pris en charge par un tiers</span><input id="v-covered" placeholder="Ex. Parents de Ruiyuan (vide = à notre charge)" value="${v('coveredBy')}"></label>
+      <label class="field"><span>Montant pris en charge (€)</span><input id="v-covered-amount" type="number" min="0" step="0.01" placeholder="Vide = la totalité" value="${vendor?.coveredAmount ?? ''}"></label>
       <label class="field"><span>Échéance</span><input id="v-due" type="date" value="${v('dueDate')}"></label>
       <label class="field"><span>Lien (devis/contrat)</span><input id="v-link" type="url" value="${v('link')}"></label>
       <label class="field"><span>Notes</span><textarea id="v-notes">${v('notes')}</textarea></label>
@@ -394,6 +404,8 @@ function openVendorPanel(id, vendors) {
       dueDate: panelEl.querySelector('#v-due').value,
       link: panelEl.querySelector('#v-link').value.trim(),
       notes: panelEl.querySelector('#v-notes').value.trim(),
+    coveredBy: panelEl.querySelector('#v-covered').value.trim(),
+    coveredAmount: panelEl.querySelector('#v-covered-amount').value === '' ? null : Number(panelEl.querySelector('#v-covered-amount').value),
       payments,
     };
 
