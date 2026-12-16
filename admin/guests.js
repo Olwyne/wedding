@@ -70,8 +70,11 @@ function passesFilters(g) {
   if (statusFilters.size > 0 && !statusFilters.has(guestStatus(g))) return false;
   if (sideFilters.size > 0 && !sideFilters.has(g.side || 'deux')) return false;
   if (eventFilters.size > 0) {
-    const assigned = g.assignedEvents || [];
-    if (!assigned.some(id => eventFilters.has(id))) return false;
+    // Invité à l'événement ET qui peut encore venir : en attente = oui, confirmé = seulement si
+    // l'événement est confirmé, décliné = seulement si le filtre « Décliné » est coché.
+    const status = guestStatus(g);
+    const comes = id => status === 'pending' || (status === 'confirmed' && g.rsvp?.confirmedEvents?.[id]) || (status === 'declined' && statusFilters.has('declined'));
+    if (!(g.assignedEvents || []).some(id => eventFilters.has(id) && comes(id))) return false;
   }
   return true;
 }
