@@ -72,11 +72,11 @@ function computeCategoryStats(vendors, categoryTargets) {
 function renderTargetCell(key, value, editable, editingKeys) {
   if (!editable) return fmtMoney(value);
 
-  const isEditing = editingKeys.has(key) || !value;
+  const isEditing = editingKeys.has(key);
   if (!isEditing) {
     return `
       <div class="budget-target-view">
-        <strong>${fmtMoney(value)}</strong>
+        <strong>${value ? fmtMoney(value) : '—'}</strong>
         <button type="button" class="btn-icon target-edit-btn" data-key="${escapeHtml(key)}" aria-label="Modifier l'objectif">${PENCIL_ICON}</button>
       </div>`;
   }
@@ -150,14 +150,21 @@ export async function renderBudgetTab() {
   }
 
   function renderView() {
-    const pct = target > 0 ? Math.min(100, Math.round((totalPaid / target) * 100)) : 0;
-    const over = target > 0 && totalPaid > target;
+    const bar = (label, amount) => {
+      const raw = target > 0 ? Math.round((amount / target) * 100) : 0;
+      return `
+        <div class="budget-bar">
+          <div class="budget-bar-head"><span>${label}</span><strong class="${raw > 100 ? 'budget-over-text' : ''}">${target > 0 ? `${raw} %` : '—'}</strong></div>
+          <div class="progress-bar"><div class="progress-bar-fill${raw > 100 ? ' over' : ''}" style="width:${Math.min(100, raw)}%"></div></div>
+        </div>`;
+    };
     const allStats = computeCategoryStats(vendors, categoryTargets);
     const categoryStats = allStats.filter(c => !hidden.includes(c.category));
     const totalCategoryTargets = allStats.reduce((sum, c) => sum + c.target, 0);
     const categoryTargetsOverBudget = target > 0 && totalCategoryTargets > target;
 
     panel.innerHTML = `
+      <div class="budget-summary-grid">
       <div class="budget-summary">
         <div class="budget-summary-row">
           <span>Budget cible</span>
@@ -170,8 +177,13 @@ export async function renderBudgetTab() {
         <div class="budget-summary-row"><span>Total engagé</span><strong>${fmtMoney(totalEngaged)}</strong></div>
         <div class="budget-summary-row"><span>Total estimé</span><strong>${fmtMoney(totalEstimated)}</strong></div>
         <div class="budget-summary-row"><span>Total versé</span><strong>${fmtMoney(totalPaid)}</strong></div>
-        <div class="progress-bar"><div class="progress-bar-fill${over ? ' over' : ''}" style="width:${pct}%"></div></div>
+      </div>
+      <div class="budget-summary">
+        <h4 class="budget-card-title">Avancement</h4>
+        ${bar('Estimé sur le budget global', totalEstimated)}
+        ${bar('Versé sur le budget global', totalPaid)}
         ${categoryTargetsOverBudget ? '<p class="budget-over-text budget-over-note">La somme des cibles par catégorie dépasse le budget cible global.</p>' : ''}
+      </div>
       </div>
       <h3 class="dashboard-subtitle">Par catégorie</h3>
       ${renderCategoryTable(categoryStats, editable, editingKeys)}
