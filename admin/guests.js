@@ -392,9 +392,9 @@ export async function renderGuestsTab() {
       const guestId = btn.dataset.id;
       btn.closest('.action-menu').hidden = true;
       if (action === 'view-rsvp') {
-        openGuestPanel(guestId, guests, events, childrenAllowed, eventById, 'rsvp');
+        openGuestPanel(guestId, guests, events, childrenAllowed);
       } else if (action === 'edit-guest') {
-        openGuestPanel(guestId, guests, events, childrenAllowed, eventById, 'info');
+        openGuestPanel(guestId, guests, events, childrenAllowed);
       } else if (action === 'delete-guest') {
         const g = guests.find(g => g.id === guestId);
         const ok = await confirmDialog({
@@ -473,26 +473,8 @@ export async function renderGuestsTab() {
   });
 }
 
-function rsvpFieldsHtml(guest, eventById) {
-  const rsvp = guest?.rsvp || {};
-
-  function nameListHtml(id, names) {
-    const rows = (names || []).map((n, i) => `
-      <div class="expected-guest-row" data-idx="${i}">
-        <input type="text" class="name-list-input" value="${escapeHtml(n)}" placeholder="Nom">
-        <button type="button" class="btn-icon name-list-remove" aria-label="Retirer">✕</button>
-      </div>`).join('');
-    return `<div id="${id}-list">${rows}</div>
-      <button type="button" class="btn-secondary name-list-add" data-list="${id}" style="margin-top:4px">+ Ajouter</button>`;
-  }
-
-  const eventCheckboxes = Object.keys(eventById).map(id => {
-    const checked = rsvp.confirmedEvents?.[id] ? 'checked' : '';
-    return `<label style="display:flex;gap:6px;align-items:center;font-weight:normal;margin-bottom:4px">
-      <input type="checkbox" class="event-cb" data-event-id="${escapeHtml(id)}" ${checked}>
-      ${escapeHtml(eventById[id]?.title_fr || id)}
-    </label>`;
-  }).join('');
+// Bloc « Réponse » du panneau invité : statut (auto), nom déclaré, compteurs adultes/enfants.
+function rsvpHeadHtml(rsvp) {
   return `
       <label class="field">
         <span>Statut</span>
@@ -507,33 +489,17 @@ function rsvpFieldsHtml(guest, eventById) {
         <input id="rsvp-name" type="text" value="${escapeHtml(rsvp.name || '')}">
       </label>
       <label class="field">
-        <span>Email</span>
-        <input id="rsvp-email" type="email" value="${escapeHtml(rsvp.email || '')}">
-      </label>
-      <label class="field">
-        <span>Téléphone</span>
-        <input id="rsvp-phone" type="text" value="${escapeHtml(rsvp.phone || '')}">
-      </label>
-      <label class="field">
-        <span>Adultes</span>
+        <span>Adultes confirmés</span>
         <input id="rsvp-adults" type="number" min="0" value="${rsvp.adults ?? 0}">
       </label>
       <label class="field">
-        <span>Enfants</span>
+        <span>Enfants confirmés</span>
         <input id="rsvp-children" type="number" min="0" value="${rsvp.children ?? 0}">
-      </label>
-      <div class="field">
-        <span>Autres adultes (noms)</span>
-        ${nameListHtml('extra-adults', rsvp.extraAdultNames)}
-      </div>
-      <div class="field">
-        <span>Enfants (noms)</span>
-        ${nameListHtml('child-names', rsvp.childNames)}
-      </div>
-      <div class="field">
-        <span>Événements confirmés</span>
-        <div>${eventCheckboxes || '<em style="color:var(--muted)">Aucun événement configuré</em>'}</div>
-      </div>
+      </label>`;
+}
+
+function rsvpTailHtml(rsvp) {
+  return `
       <label class="field">
         <span>Allergies / régime</span>
         <textarea id="rsvp-diet">${escapeHtml(rsvp.diet || '')}</textarea>
@@ -545,59 +511,10 @@ function rsvpFieldsHtml(guest, eventById) {
       <div class="field">
         <span>Répondu le</span>
         <div>${rsvp.respondedAt ? new Date(rsvp.respondedAt).toLocaleString('fr-FR') : '—'}</div>
-      </div>
-  `;
+      </div>`;
 }
 
-function collectRsvp(panelEl, rsvp) {
-    const confirmedEvents = {};
-    panelEl.querySelectorAll('.event-cb').forEach(cb => {
-      confirmedEvents[cb.dataset.eventId] = cb.checked;
-    });
-
-    const extraAdultNames = Array.from(
-      panelEl.querySelectorAll('#extra-adults-list .name-list-input')
-    ).map(i => i.value.trim()).filter(Boolean);
-
-    const childNames = Array.from(
-      panelEl.querySelectorAll('#child-names-list .name-list-input')
-    ).map(i => i.value.trim()).filter(Boolean);
-
-    return {
-      ...rsvp,
-      status:           panelEl.querySelector('#rsvp-status').value,
-      name:             panelEl.querySelector('#rsvp-name').value.trim(),
-      email:            panelEl.querySelector('#rsvp-email').value.trim(),
-      phone:            panelEl.querySelector('#rsvp-phone').value.trim(),
-      adults:           parseInt(panelEl.querySelector('#rsvp-adults').value, 10) || 0,
-      children:         parseInt(panelEl.querySelector('#rsvp-children').value, 10) || 0,
-      extraAdultNames,
-      childNames,
-      confirmedEvents,
-      diet:             panelEl.querySelector('#rsvp-diet').value.trim(),
-      message:          panelEl.querySelector('#rsvp-message').value.trim(),
-    };
-}
-
-function bindNameLists(panelEl) {
-  panelEl.querySelectorAll('.name-list-remove').forEach(btn => {
-    btn.onclick = () => btn.closest('.expected-guest-row').remove();
-  });
-  panelEl.querySelectorAll('.name-list-add').forEach(btn => {
-    btn.onclick = () => {
-      const listEl = panelEl.querySelector(`#${btn.dataset.list}-list`);
-      const idx = listEl.children.length;
-      listEl.insertAdjacentHTML('beforeend', `
-        <div class="expected-guest-row" data-idx="${idx}">
-          <input type="text" class="name-list-input" value="" placeholder="Nom">
-          <button type="button" class="btn-icon name-list-remove" aria-label="Retirer">✕</button>
-        </div>`);
-      bindNameLists(panelEl);
-    };
-  });
-}
-
-function renderExpectedGuestRow(p, idx, childrenAllowed) {
+function renderExpectedGuestRow(p, idx, childrenAllowed, showConfirm = false) {
   return `
     <div class="expected-guest-row" data-idx="${idx}">
       <input type="text" class="eg-name" placeholder="Nom (optionnel)" value="${escapeHtml(p.name || '')}">
@@ -605,18 +522,37 @@ function renderExpectedGuestRow(p, idx, childrenAllowed) {
         <option value="adult" ${p.type === 'adult' ? 'selected' : ''}>Adulte</option>
         <option value="child" ${p.type === 'child' ? 'selected' : ''}>Enfant</option>
       </select>
+      ${showConfirm ? `<label class="eg-come" style="display:flex;gap:4px;align-items:center;font-size:12px;white-space:nowrap"><input type="checkbox" class="eg-confirm"${p.confirmed ? ' checked' : ''}> Vient</label>` : ''}
       <button type="button" class="btn-icon eg-remove" data-idx="${idx}" aria-label="Retirer">✕</button>
     </div>`;
 }
 
-function openGuestPanel(id, guests, events, childrenAllowed, eventById = {}, startTab = 'info') {
+function openGuestPanel(id, guests, events, childrenAllowed) {
   const guest = id ? guests.find(g => g.id === id) : null;
   const isNew = !guest;
 
+  const rsvp = guest?.rsvp || {};
   const assignedSet = new Set(guest?.assignedEvents || []);
   const expectedGuests = isNew
     ? [{ name: '', type: 'adult' }]
-    : expectedGuestsOf(guest).map(p => ({ ...p }));
+    : expectedGuestsOf(guest).map(({ name, type }) => ({ name, type }));
+  if (!isNew) {
+    // Qui vient : on retrouve les personnes confirmées d'après les noms de la réponse, puis par ordre.
+    const answered = [...(rsvp.extraAdultNames || []), ...(rsvp.childNames || []), rsvp.name || '', guest.name || ''].map(n => n.toLowerCase()).filter(Boolean);
+    expectedGuests.forEach(p => { p.confirmed = false; });
+    // Noms encore vides : repris de la réponse.
+    for (const [type, list] of [['adult', rsvp.extraAdultNames || []], ['child', rsvp.childNames || []]]) {
+      const taken = new Set(expectedGuests.filter(p => p.type === type && p.name).map(p => p.name.toLowerCase()));
+      const free = list.filter(n => !taken.has(n.toLowerCase()));
+      expectedGuests.filter(p => p.type === type && !p.name).forEach(p => { p.name = free.shift() || ''; });
+    }
+    for (const [type, count] of [['adult', rsvp.adults || 0], ['child', rsvp.children || 0]]) {
+      const rows = expectedGuests.filter(p => p.type === type);
+      let left = count;
+      rows.forEach(p => { if (left > 0 && p.name && answered.includes(p.name.toLowerCase())) { p.confirmed = true; left--; } });
+      rows.forEach(p => { if (left > 0 && !p.confirmed) { p.confirmed = true; left--; } });
+    }
+  }
 
   const overlay = document.createElement('div');
   overlay.className = 'panel-overlay';
@@ -628,19 +564,19 @@ function openGuestPanel(id, guests, events, childrenAllowed, eventById = {}, sta
       <h3>${isNew ? 'Nouvel invité' : 'Modifier l\'invité'}</h3>
       <button class="btn-icon" id="panel-close" aria-label="Fermer">✕</button>
     </div>
-    ${isNew ? '' : `<div class="subtab-nav" role="group" aria-label="Sections" style="margin:12px 24px 0;align-self:flex-start">
-      <button type="button" class="subtab-btn" data-tab="info">Invité</button>
-      <button type="button" class="subtab-btn" data-tab="rsvp">Réponse</button>
-    </div>`}
-    <div class="panel-body" id="tab-info">
+    <div class="panel-body">
       <label class="field">
         <span>Nom</span>
         <input id="guest-name" value="${escapeHtml(guest?.name || '')}" required>
       </label>
       <label class="field">
         <span>Email</span>
-        <input id="guest-email" type="email" value="${escapeHtml(guest?.email || '')}" placeholder="email@exemple.com">
+        <input id="guest-email" type="email" value="${escapeHtml(guest?.email || rsvp.email || '')}" placeholder="email@exemple.com">
       </label>
+      ${isNew ? '' : `<label class="field">
+        <span>Téléphone</span>
+        <input id="rsvp-phone" type="text" value="${escapeHtml(rsvp.phone || '')}">
+      </label>`}
       <div class="field">
         <span>Langue email</span>
         <div class="btn-group" id="lang-group">
@@ -663,6 +599,7 @@ function openGuestPanel(id, guests, events, childrenAllowed, eventById = {}, sta
         <button type="button" class="btn-secondary" id="eg-add">+ Ajouter une personne</button>
         <p class="expected-guest-summary" id="expected-guest-summary"></p>
       </div>
+      ${isNew ? '' : rsvpHeadHtml(rsvp)}
       <div class="field">
         <span>Événements</span>
         <div class="event-cards" id="event-cards">
@@ -673,15 +610,14 @@ function openGuestPanel(id, guests, events, childrenAllowed, eventById = {}, sta
                 <div class="event-card-title">${escapeHtml(e.title_fr)}</div>
                 <div class="event-card-meta">${escapeHtml(e.time_fr)}</div>
               </div>
+              ${isNew ? '' : `<label class="event-card-confirm" style="display:${assignedSet.has(e.id) ? 'flex' : 'none'};gap:4px;align-items:center;font-size:12px"><input type="checkbox" class="event-cb" data-event-id="${escapeHtml(e.id)}"${rsvp.confirmedEvents?.[e.id] ? ' checked' : ''}> Confirmé</label>`}
             </div>`).join('')}
         </div>
       </div>
+      ${isNew ? '' : rsvpTailHtml(rsvp)}
+      <p id="panel-error" class="login-error" hidden></p>
       <div id="invite-result" hidden></div>
     </div>
-    ${isNew ? '' : `<div class="panel-body" id="tab-rsvp" style="display:none">
-      ${rsvpFieldsHtml(guest, eventById)}
-      <p id="panel-error" class="login-error" hidden></p>
-    </div>`}
     <div class="panel-footer">
       <button class="btn-primary" id="panel-save">${isNew ? 'Créer' : 'Enregistrer'}</button>
       <button class="btn-secondary" id="panel-cancel">Annuler</button>
@@ -711,7 +647,7 @@ function openGuestPanel(id, guests, events, childrenAllowed, eventById = {}, sta
 
   function refreshExpectedGuestList() {
     const listEl = panelEl.querySelector('#expected-guest-list');
-    listEl.innerHTML = expectedGuests.map((p, i) => renderExpectedGuestRow(p, i, childrenAllowed)).join('');
+    listEl.innerHTML = expectedGuests.map((p, i) => renderExpectedGuestRow(p, i, childrenAllowed, !isNew)).join('');
     listEl.querySelectorAll('.eg-name').forEach(input =>
       input.addEventListener('input', e => {
         expectedGuests[Number(e.target.closest('.expected-guest-row').dataset.idx)].name = e.target.value;
@@ -721,6 +657,12 @@ function openGuestPanel(id, guests, events, childrenAllowed, eventById = {}, sta
       select.addEventListener('change', e => {
         expectedGuests[Number(e.target.closest('.expected-guest-row').dataset.idx)].type = e.target.value;
         refreshSummary();
+      })
+    );
+    listEl.querySelectorAll('.eg-confirm').forEach(cb =>
+      cb.addEventListener('change', e => {
+        expectedGuests[Number(e.target.closest('.expected-guest-row').dataset.idx)].confirmed = e.target.checked;
+        pushCountsFromPersons();
       })
     );
     listEl.querySelectorAll('.eg-remove').forEach(btn =>
@@ -738,40 +680,30 @@ function openGuestPanel(id, guests, events, childrenAllowed, eventById = {}, sta
   }
   refreshExpectedGuestList();
 
+  // Personnes confirmées <-> compteurs adultes/enfants <-> statut : tout reste cohérent.
+  function updateStatus() {
+    if (isNew) return;
+    const sel = panelEl.querySelector('#rsvp-status');
+    const any = Number(panelEl.querySelector('#rsvp-adults').value) > 0 || Number(panelEl.querySelector('#rsvp-children').value) > 0
+      || Array.from(panelEl.querySelectorAll('.event-cb')).some(cb => cb.checked);
+    if (any) sel.value = 'confirmed';
+    else if (sel.value === 'confirmed') sel.value = 'pending';
+  }
+  function pushCountsFromPersons() {
+    if (isNew) return;
+    panelEl.querySelector('#rsvp-adults').value = expectedGuests.filter(p => p.type === 'adult' && p.confirmed).length;
+    panelEl.querySelector('#rsvp-children').value = expectedGuests.filter(p => p.type === 'child' && p.confirmed).length;
+    updateStatus();
+  }
   if (!isNew) {
-    bindNameLists(panelEl);
-    // La réponse de l'invité complète les infos encore vides : email et noms des personnes attendues.
-    const syncInfoFromRsvp = () => {
-      const emailEl = panelEl.querySelector('#guest-email');
-      const rsvpEmail = panelEl.querySelector('#rsvp-email').value.trim();
-      if (!emailEl.value.trim() && rsvpEmail) emailEl.value = rsvpEmail;
-      const names = sel => Array.from(panelEl.querySelectorAll(`${sel} .name-list-input`)).map(i => i.value.trim()).filter(Boolean);
-      let changed = false;
-      for (const [type, list] of [['adult', names('#extra-adults-list')], ['child', names('#child-names-list')]]) {
-        const taken = new Set(expectedGuests.filter(p => p.type === type && p.name).map(p => p.name.toLowerCase()));
-        const free = list.filter(n => !taken.has(n.toLowerCase()));
-        expectedGuests.filter(p => p.type === type && !p.name).forEach(p => {
-          const n = free.shift();
-          if (n) { p.name = n; changed = true; }
-        });
-      }
-      if (changed) refreshExpectedGuestList();
-    };
-    const rsvpTab = panelEl.querySelector('#tab-rsvp');
-    rsvpTab.addEventListener('input', syncInfoFromRsvp);
-    rsvpTab.addEventListener('click', syncInfoFromRsvp);
-    syncInfoFromRsvp();
-
-    const showTab = (tab) => {
-      panelEl.querySelectorAll('.subtab-btn').forEach(b => {
-        b.classList.toggle('active', b.dataset.tab === tab);
-        b.setAttribute('aria-pressed', String(b.dataset.tab === tab));
+    for (const [type, inputId] of [['adult', '#rsvp-adults'], ['child', '#rsvp-children']]) {
+      panelEl.querySelector(inputId).addEventListener('input', e => {
+        let left = Number(e.target.value) || 0;
+        expectedGuests.filter(p => p.type === type).forEach(p => { p.confirmed = left > 0; left--; });
+        refreshExpectedGuestList();
+        updateStatus();
       });
-      panelEl.querySelector('#tab-info').style.display = tab === 'info' ? '' : 'none';
-      rsvpTab.style.display = tab === 'rsvp' ? '' : 'none';
-    };
-    panelEl.querySelectorAll('.subtab-btn').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
-    showTab(startTab);
+    }
   }
 
   panelEl.querySelector('#eg-add').addEventListener('click', () => {
@@ -780,16 +712,25 @@ function openGuestPanel(id, guests, events, childrenAllowed, eventById = {}, sta
   });
 
   panelEl.querySelectorAll('.event-card').forEach(card => {
+    const confirmLabel = card.querySelector('.event-card-confirm');
     const toggle = () => {
       card.classList.toggle('selected');
-      card.setAttribute('aria-checked', String(card.classList.contains('selected')));
-      card.querySelector('.event-card-check').textContent =
-        card.classList.contains('selected') ? '✓' : '';
+      const on = card.classList.contains('selected');
+      card.setAttribute('aria-checked', String(on));
+      card.querySelector('.event-card-check').textContent = on ? '✓' : '';
+      if (confirmLabel) {
+        confirmLabel.style.display = on ? 'flex' : 'none';
+        if (!on) { confirmLabel.querySelector('input').checked = false; updateStatus(); }
+      }
     };
     card.addEventListener('click', toggle);
     card.addEventListener('keydown', e => {
-      if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggle(); }
+      if (e.target === card && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); toggle(); }
     });
+    if (confirmLabel) {
+      confirmLabel.addEventListener('click', e => e.stopPropagation());
+      confirmLabel.querySelector('input').addEventListener('change', updateStatus);
+    }
   });
 
   panelEl.querySelector('#panel-save').addEventListener('click', async () => {
@@ -806,14 +747,36 @@ function openGuestPanel(id, guests, events, childrenAllowed, eventById = {}, sta
     const assignedEvents = Array.from(
       panelEl.querySelectorAll('.event-card.selected')
     ).map(c => c.dataset.eventId);
-    const { maxAdults, maxChildren } = computeMaxCounts(expectedGuests);
+    const expectedToSave = expectedGuests.map(({ name, type }) => ({ name, type }));
+    const { maxAdults, maxChildren } = computeMaxCounts(expectedToSave);
     if (maxAdults < 1) { saveBtn.disabled = false; saveBtn.textContent = isNew ? 'Créer' : 'Enregistrer'; return; }
 
     if (id) {
       try {
+        const confirmedEvents = {};
+        panelEl.querySelectorAll('.event-cb').forEach(cb => {
+          confirmedEvents[cb.dataset.eventId] = cb.checked && assignedEvents.includes(cb.dataset.eventId);
+        });
+        const confAdults = expectedGuests.filter(p => p.type === 'adult' && p.confirmed);
+        const mainIdx = confAdults.findIndex(p => p.name && p.name.toLowerCase() === name.toLowerCase());
+        const extraAdultNames = confAdults.filter((p, i) => i !== (mainIdx >= 0 ? mainIdx : 0)).map(p => p.name).filter(Boolean);
+        const childNames = expectedGuests.filter(p => p.type === 'child' && p.confirmed).map(p => p.name).filter(Boolean);
         await updateDoc(doc(db, 'guests', id), {
-          name, email, side, lang, assignedEvents, expectedGuests, maxAdults, maxChildren,
-          rsvp: collectRsvp(panelEl, guest.rsvp || {}),
+          name, email, side, lang, assignedEvents, expectedGuests: expectedToSave, maxAdults, maxChildren,
+          rsvp: {
+            ...rsvp,
+            status: panelEl.querySelector('#rsvp-status').value,
+            name: panelEl.querySelector('#rsvp-name').value.trim(),
+            email,
+            phone: panelEl.querySelector('#rsvp-phone').value.trim(),
+            adults: parseInt(panelEl.querySelector('#rsvp-adults').value, 10) || 0,
+            children: parseInt(panelEl.querySelector('#rsvp-children').value, 10) || 0,
+            extraAdultNames,
+            childNames,
+            confirmedEvents,
+            diet: panelEl.querySelector('#rsvp-diet').value.trim(),
+            message: panelEl.querySelector('#rsvp-message').value.trim(),
+          },
         });
       } catch (e) {
         const errEl = panelEl.querySelector('#panel-error');
@@ -827,7 +790,7 @@ function openGuestPanel(id, guests, events, childrenAllowed, eventById = {}, sta
     } else {
       const token = generateToken();
       await setDoc(doc(db, 'guests', token), {
-        name, email, side, lang, assignedEvents, expectedGuests, maxAdults, maxChildren,
+        name, email, side, lang, assignedEvents, expectedGuests: expectedToSave, maxAdults, maxChildren,
         createdAt: new Date().toISOString(),
         rsvp: { status: 'pending', name: '', email: '', phone: '', adults: 0, children: 0, extraAdultNames: [], childNames: [], diet: '', message: '', confirmedEvents: {}, respondedAt: null },
       });
