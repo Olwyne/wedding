@@ -516,3 +516,7 @@ th.sortable:hover{color:var(--text)}
 .kanban-card-meta{font-size:12px;color:var(--muted)}
 .kanban-card .table-actions{flex-wrap:wrap}
 @media (max-width:880px){.kanban{grid-template-columns:1fr}}
+
+/* Row action menu column: no title, dots flush right */
+.admin-table td:has(>.action-menu-wrap){width:1%;text-align:right;padding-right:10px}
+.admin-table td:has(>.action-menu-wrap) .action-menu-wrap{display:inline-block;text-align:left}

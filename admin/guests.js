@@ -333,7 +333,7 @@ export async function renderGuestsTab() {
           <th class="sortable" data-sort="status">RSVP ${sortIcon('status')}</th>
           <th class="sortable" data-sort="adults">Adultes ${sortIcon('adults')}</th>
           <th class="sortable" data-sort="children">Enfants ${sortIcon('children')}</th>
-          <th>Lien</th><th>Actions</th>
+          <th>Lien</th><th></th>
         </tr>
       </thead>
       <tbody>

@@ -215,7 +215,7 @@ export async function renderBlocksTab() {
     <table class="admin-table">
       <thead>
         <tr>
-          <th>Ordre</th><th>Type</th><th>Titre</th><th>Visible</th><th>Actions</th>
+          <th>Ordre</th><th>Type</th><th>Titre</th><th>Visible</th><th></th>
         </tr>
       </thead>
       <tbody>

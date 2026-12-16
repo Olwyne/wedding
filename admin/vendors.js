@@ -164,7 +164,7 @@ export async function renderVendorsTab() {
           <th class="sortable" data-sort="paid">Versé ${sortIconV('paid')}</th>
           <th class="sortable" data-sort="remaining">Reste ${sortIconV('remaining')}</th>
           <th class="sortable" data-sort="dueDate">Échéance ${sortIconV('dueDate')}</th>
-          <th>Actions</th>
+          <th></th>
         </tr>
       </thead>
       <tbody>

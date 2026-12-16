@@ -78,7 +78,7 @@ export async function renderDayOfTab() {
       <thead>
         <tr>
           <th>Heure</th><th>Heure fin</th><th>Titre</th><th>Lieu</th><th>Lane</th><th>Responsable</th><th>Notes</th>
-          <th class="no-print">Fait</th><th class="no-print">Actions</th>
+          <th class="no-print">Fait</th><th class="no-print"></th>
         </tr>
       </thead>
       <tbody>

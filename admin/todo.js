@@ -91,7 +91,7 @@ function renderFreeView(tasks, guestsById, vendorsById, adminsById, editable) {
   return `
     <table class="admin-table">
       <thead>
-        <tr><th></th><th>Titre</th><th>Statut</th><th>Échéance</th><th>Lié à</th><th>Assigné</th><th>Actions</th></tr>
+        <tr><th></th><th>Titre</th><th>Statut</th><th>Échéance</th><th>Lié à</th><th>Assigné</th><th></th></tr>
       </thead>
       <tbody>
         ${filtered.length ? filtered.map(t => `

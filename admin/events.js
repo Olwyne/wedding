@@ -43,7 +43,7 @@ export async function renderEventsTab() {
   panel.innerHTML = `
     <table class="admin-table">
       <thead>
-        <tr><th>Ordre</th><th>Titre FR</th><th>Titre ZH</th><th>Heure FR</th><th>Lieu FR</th><th>Actions</th></tr>
+        <tr><th>Ordre</th><th>Titre FR</th><th>Titre ZH</th><th>Heure FR</th><th>Lieu FR</th><th></th></tr>
       </thead>
       <tbody>
         ${events.map(ev => `

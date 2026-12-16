@@ -107,7 +107,7 @@ export async function renderUsersTab() {
   panel.innerHTML = `
     <div class="table-scroll"><table class="admin-table">
       <thead>
-        <tr><th>Email</th><th>Permissions</th><th>Actions</th></tr>
+        <tr><th>Email</th><th>Permissions</th><th></th></tr>
       </thead>
       <tbody>
         ${users.length
