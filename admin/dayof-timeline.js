@@ -1,7 +1,8 @@
-import { GENERAL_LANE_ID } from './timeline-lanes.js?v=6';
+import { GENERAL_LANE_ID } from './timeline-lanes.js?v=7';
 
 export const DAY_START_MIN = 0;
-export const DAY_END_MIN = 24 * 60;
+// Deux journées (jour J + lendemain) : `day: 1` sur une ligne la place le lendemain.
+export const DAY_END_MIN = 48 * 60;
 export const PX_PER_MIN = 2;
 export const SNAP_MIN = 15;
 export const DEFAULT_DURATION_MIN = 30;
@@ -14,10 +15,22 @@ export function timeToMinutes(hhmm) {
 }
 
 export function minutesToTime(min) {
-  const clamped = Math.max(0, Math.min(24 * 60 - 1, Math.round(min)));
+  const clamped = ((Math.round(min) % 1440) + 1440) % 1440;
   const h = Math.floor(clamped / 60);
   const m = clamped % 60;
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+export function startMinOf(item) {
+  return (item.day || 0) * 1440 + timeToMinutes(item.time);
+}
+
+// Une heure de fin avant (ou égale à) l'heure de début est le lendemain de minuit.
+export function endMinOf(item) {
+  const start = startMinOf(item);
+  if (!item.endTime) return start + DEFAULT_DURATION_MIN;
+  const end = (item.day || 0) * 1440 + timeToMinutes(item.endTime);
+  return end <= start ? end + 1440 : end;
 }
 
 function escapeHtmlLocal(str) {
@@ -31,15 +44,15 @@ function blocksHtmlForLane(lane, items) {
   return items
     .filter(item => (item.laneId || GENERAL_LANE_ID) === lane.id)
     .map(item => {
-      const startMin = timeToMinutes(item.time);
-      const endMin = item.endTime ? timeToMinutes(item.endTime) : startMin + DEFAULT_DURATION_MIN;
+      const startMin = startMinOf(item);
+      const endMin = endMinOf(item);
       const durationMin = Math.max(SNAP_MIN, endMin - startMin);
       const top = (startMin - DAY_START_MIN) * PX_PER_MIN;
       const height = durationMin * PX_PER_MIN;
       return `
         <div class="timeline-block" data-item-id="${item.id}" style="top:${top}px;height:${height}px;background:${lane.color}33;border-left-color:${lane.color}">
           <div class="timeline-block-title">${escapeHtmlLocal(item.title)}</div>
-          <div class="timeline-block-time">${escapeHtmlLocal(item.time)}–${escapeHtmlLocal(minutesToTime(endMin))}</div>
+          <div class="timeline-block-time">${item.day ? 'Lendemain · ' : ''}${escapeHtmlLocal(item.time)}–${escapeHtmlLocal(minutesToTime(endMin))}</div>
           <div class="timeline-resize-handle"></div>
         </div>`;
     }).join('');
@@ -48,7 +61,7 @@ function blocksHtmlForLane(lane, items) {
 function hourMarkers() {
   const rows = [];
   for (let min = DAY_START_MIN; min < DAY_END_MIN; min += 60) {
-    rows.push(`<div class="timeline-hour" style="top:${(min - DAY_START_MIN) * PX_PER_MIN}px">${minutesToTime(min)}</div>`);
+    rows.push(`<div class="timeline-hour${min === 1440 ? ' timeline-day-start' : ''}" style="top:${(min - DAY_START_MIN) * PX_PER_MIN}px">${min === 1440 ? 'Lendemain · ' : ''}${minutesToTime(min)}</div>`);
   }
   return rows.join('');
 }
@@ -67,7 +80,7 @@ export function renderTimelineGrid(container, lanes, items, { onBlockClick, onIt
       <div class="timeline-axis-header"></div>
       ${lanes.map(l => `<div class="timeline-lane-header" data-lane-id="${l.id}" style="border-top-color:${l.color}">${escapeHtmlLocal(l.label)}</div>`).join('')}
       <div class="timeline-axis" style="height:${gridHeight}px">${hourMarkers()}</div>
-      ${lanes.map(l => `<div class="timeline-lane-col" data-lane-id="${l.id}" style="height:${gridHeight}px">${blocksHtmlForLane(l, items)}</div>`).join('')}
+      ${lanes.map(l => `<div class="timeline-lane-col" data-lane-id="${l.id}" style="height:${gridHeight}px"><div class="timeline-day-divider" style="top:${(1440 - DAY_START_MIN) * PX_PER_MIN}px"></div>${blocksHtmlForLane(l, items)}</div>`).join('')}
     </div>`;
 
   function applyMobileFilter() {
@@ -109,8 +122,8 @@ function attachDragHandlers(block, items, onItemMoved, onBlockClick) {
     e.preventDefault();
     const item = items.find(i => i.id === itemId);
     const startY = e.clientY;
-    const startMin = timeToMinutes(item.time);
-    const endMin = item.endTime ? timeToMinutes(item.endTime) : startMin + DEFAULT_DURATION_MIN;
+    const startMin = startMinOf(item);
+    const endMin = endMinOf(item);
     const durationMin = Math.max(SNAP_MIN, endMin - startMin);
     let moved = false;
     let finalStartMin = startMin;
@@ -136,7 +149,7 @@ function attachDragHandlers(block, items, onItemMoved, onBlockClick) {
       block.removeEventListener('pointerup', onPointerUp);
       block.removeEventListener('pointercancel', onPointerUp);
       if (moved && finalStartMin !== startMin) {
-        onItemMoved(itemId, minutesToTime(finalStartMin), minutesToTime(finalStartMin + durationMin));
+        onItemMoved(itemId, minutesToTime(finalStartMin), minutesToTime(finalStartMin + durationMin), Math.floor(finalStartMin / 1440));
       } else if (!moved) {
         onBlockClick(itemId);
       }
@@ -153,8 +166,8 @@ function attachDragHandlers(block, items, onItemMoved, onBlockClick) {
     e.stopPropagation();
     const item = items.find(i => i.id === itemId);
     const startY = e.clientY;
-    const startMin = timeToMinutes(item.time);
-    const initialEndMin = item.endTime ? timeToMinutes(item.endTime) : startMin + DEFAULT_DURATION_MIN;
+    const startMin = startMinOf(item);
+    const initialEndMin = endMinOf(item);
     let finalEndMin = initialEndMin;
     const pointerId = e.pointerId;
 
@@ -180,7 +193,7 @@ function attachDragHandlers(block, items, onItemMoved, onBlockClick) {
         // Clamp to 23:59 so the value round-trips through <input type="time">,
         // which rejects "24:00" and silently reads back as "".
         const clampedEndMin = Math.min(finalEndMin, DAY_END_MIN - 1);
-        onItemMoved(itemId, minutesToTime(startMin), minutesToTime(clampedEndMin));
+        onItemMoved(itemId, item.time, minutesToTime(clampedEndMin), item.day || 0);
       }
     }
 

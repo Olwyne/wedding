@@ -8,8 +8,8 @@ import { canWrite } from './permissions.js?v=2';
 import { loadGuests } from './guests.js?v=13';
 import { mountPanel } from './ui-panel.js';
 import { loadVendors } from './vendors.js?v=18';
-import { loadLanes, GENERAL_LANE_ID, GENERAL_LANE, openLaneManagerPanel } from './timeline-lanes.js?v=6';
-import { renderTimelineGrid } from './dayof-timeline.js?v=4';
+import { loadLanes, GENERAL_LANE_ID, GENERAL_LANE, openLaneManagerPanel } from './timeline-lanes.js?v=7';
+import { renderTimelineGrid } from './dayof-timeline.js?v=6';
 
 const dayOfCol = collection(db, 'runOfShow');
 let currentView = 'table';
@@ -23,7 +23,8 @@ function escapeHtml(str) {
 
 async function loadRunOfShow() {
   const snap = await getDocs(query(dayOfCol, orderBy('time')));
-  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  return snap.docs.map(d => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => (a.day || 0) - (b.day || 0) || a.time.localeCompare(b.time));
 }
 
 
@@ -82,7 +83,7 @@ export async function renderDayOfTab() {
       <tbody>
         ${items.length ? items.map(item => `
           <tr>
-            <td>${escapeHtml(item.time)}</td>
+            <td>${escapeHtml(item.time)}${item.day ? ' <small>(lendemain)</small>' : ''}</td>
             <td>${escapeHtml(item.endTime || '—')}</td>
             <td>${escapeHtml(item.title)}</td>
             <td>${escapeHtml(item.location || '—')}</td>
@@ -112,8 +113,8 @@ export async function renderDayOfTab() {
   if (currentView === 'frise') {
     renderTimelineGrid(document.getElementById('dayof-timeline-view'), lanes, items, {
       onBlockClick: (id) => openDayOfPanel(id, items, guests, vendors, lanes),
-      onItemMoved: async (id, newTime, newEndTime) => {
-        await updateDoc(doc(db, 'runOfShow', id), { time: newTime, endTime: newEndTime });
+      onItemMoved: async (id, newTime, newEndTime, day) => {
+        await updateDoc(doc(db, 'runOfShow', id), { time: newTime, endTime: newEndTime, day });
         renderDayOfTab();
       },
       editable,
@@ -189,6 +190,9 @@ function openDayOfPanel(id, items, guests, vendors, lanes) {
       <button class="btn-icon" id="panel-close" aria-label="Fermer">✕</button>
     </div>
     <div class="panel-body">
+      <label class="field"><span>Jour</span>
+        <select id="dayof-day"><option value="0">Jour J</option><option value="1" ${Number(v('day', 0)) === 1 ? 'selected' : ''}>Lendemain</option></select>
+      </label>
       <label class="field"><span>Heure</span><input id="dayof-time" type="time" value="${escapeHtml(v('time'))}" required></label>
       <label class="field"><span>Heure fin</span><input id="dayof-end-time" type="time" value="${escapeHtml(v('endTime'))}"></label>
       <label class="field"><span>Lane</span>
@@ -238,14 +242,11 @@ function openDayOfPanel(id, items, guests, vendors, lanes) {
     const time = get('#dayof-time');
     if (!title || !time) return;
     const endTimeVal = get('#dayof-end-time');
-    if (endTimeVal && endTimeVal <= time) {
-      showToast({ message: 'L\'heure de fin doit être après l\'heure de début.', tone: 'error' });
-      return;
-    }
     const responsibleTypeVal = get('#dayof-responsible-type');
     const responsibleIdVal = responsibleTypeVal === 'none' ? null : (get('#dayof-responsible-id') || null);
     const laneVal = get('#dayof-lane');
     const data = {
+      day: Number(get('#dayof-day')) || 0,
       time,
       endTime: endTimeVal || null,
       laneId: laneVal === GENERAL_LANE_ID ? null : laneVal,
