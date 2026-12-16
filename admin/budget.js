@@ -5,7 +5,7 @@ import { setDoc, updateDoc } from './audit.js?v=2';
 import { confirmDialog } from './ui-confirm.js?v=1';
 import { actionMenu } from './ui-menu.js?v=2';
 import { mountPanel } from './ui-panel.js';
-import { loadVendors, paidAmount, coveredAmount, loadCategories } from './vendors.js?v=17';
+import { loadVendors, paidAmount, coveredAmount, loadCategories } from './vendors.js?v=18';
 import { canWrite } from './permissions.js?v=2';
 
 const budgetDocRef = doc(db, 'settings', 'budget');

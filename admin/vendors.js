@@ -110,8 +110,9 @@ export function coveredAmount(vendor) {
   return a == null || a === '' ? total : Math.min(Number(a) || 0, total);
 }
 
+// Versé net : les remboursements reçus (kind: 'refund') viennent en déduction.
 export function paidAmount(vendor) {
-  return (vendor.payments || []).reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+  return (vendor.payments || []).reduce((sum, p) => sum + (p.kind === 'refund' ? -1 : 1) * (Number(p.amount) || 0), 0);
 }
 
 export async function loadVendors() {
@@ -279,8 +280,8 @@ function renderPaymentRow(p, idx) {
   return `
     <div class="payment-row" data-idx="${idx}">
       <span>${escapeHtml(p.date || '')}</span>
-      <span>${fmtMoney(p.amount)}</span>
-      <span class="payment-row-note">${escapeHtml(p.note || '')}</span>
+      <span>${p.kind === 'refund' ? `− ${fmtMoney(p.amount)}` : fmtMoney(p.amount)}</span>
+      <span class="payment-row-note">${p.kind === 'refund' ? 'Remboursement' + (p.note ? ' · ' : '') : ''}${escapeHtml(p.note || '')}</span>
       <button type="button" class="btn-icon payment-row-remove" data-idx="${idx}" aria-label="Retirer">✕</button>
     </div>`;
 }
@@ -335,6 +336,7 @@ function openVendorPanel(id, vendors) {
         </div>
         <div class="payment-add-row">
           <input id="pay-date" type="date">
+          <select id="pay-kind" aria-label="Type"><option value="payment">Versement</option><option value="refund">Remboursement reçu</option></select>
           <input id="pay-amount" type="number" min="0" step="0.01" placeholder="Montant">
           <input id="pay-note" type="text" placeholder="Note (optionnel)">
           <button type="button" class="btn-secondary" id="pay-add">Ajouter</button>
@@ -375,7 +377,8 @@ function openVendorPanel(id, vendors) {
     const amount = Number(panelEl.querySelector('#pay-amount').value);
     const note = panelEl.querySelector('#pay-note').value.trim();
     if (!amount || amount <= 0) return;
-    payments.push({ date, amount, note });
+    const kind = panelEl.querySelector('#pay-kind').value;
+    payments.push({ date, amount, note, ...(kind === 'refund' ? { kind } : {}) });
     panelEl.querySelector('#pay-date').value = '';
     panelEl.querySelector('#pay-amount').value = '';
     panelEl.querySelector('#pay-note').value = '';
