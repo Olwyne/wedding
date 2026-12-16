@@ -263,8 +263,6 @@ export function computeStats(guests) {
 
 export const COUPLE = 2;
 
-// "22 (20 + 2)": confirmed guests plus the couple.
-export const withCouple = (n) => `${n + COUPLE} <span class="stat-detail">(${n} + ${COUPLE})</span>`;
 
 function statSub(t, couple = 0) {
   const detail = couple ? ` (${t.adults - couple} + ${couple} mariés)` : '';
@@ -299,7 +297,7 @@ export function renderStatsBar(stats) {
       ${['marie', 'mariee', 'deux'].map(side => `
         <div class="stats-side-card">
           <h4>${SIDE_LABELS[side]}</h4>
-          <div class="stats-side-row"><span>Confirmés</span><span>${side === 'deux' ? withCouple(stats.bySide[side].confirmed) : stats.bySide[side].confirmed}</span></div>
+          <div class="stats-side-row"><span>Confirmés</span><span>${stats.bySide[side].confirmed}</span></div>
           <div class="stats-side-row"><span>En attente</span><span>${stats.bySide[side].pending}</span></div>
           <div class="stats-side-row"><span>Refusés</span><span>${stats.bySide[side].declined}</span></div>
         </div>`).join('')}
