@@ -1,4 +1,5 @@
-import { GENERAL_LANE_ID } from './timeline-lanes.js?v=7';
+import { GENERAL_LANE_ID } from './timeline-lanes.js?v=8';
+import { escapeHtml } from './ui-escape.js?v=1';
 
 export const DAY_START_MIN = 0;
 // Deux journées (jour J + lendemain) : `day: 1` sur une ligne la place le lendemain.
@@ -33,13 +34,6 @@ export function endMinOf(item) {
   return end <= start ? end + 1440 : end;
 }
 
-function escapeHtmlLocal(str) {
-  if (typeof str !== 'string') return '';
-  const div = document.createElement('div');
-  div.textContent = str;
-  return div.innerHTML;
-}
-
 function blocksHtmlForLane(lane, items) {
   return items
     .filter(item => (item.laneId || GENERAL_LANE_ID) === lane.id)
@@ -51,8 +45,8 @@ function blocksHtmlForLane(lane, items) {
       const height = durationMin * PX_PER_MIN;
       return `
         <div class="timeline-block" data-item-id="${item.id}" style="top:${top}px;height:${height}px;background:${lane.color}33;border-left-color:${lane.color}">
-          <div class="timeline-block-title">${escapeHtmlLocal(item.title)}</div>
-          <div class="timeline-block-time">${item.day ? 'Lendemain · ' : ''}${escapeHtmlLocal(item.time)}–${escapeHtmlLocal(minutesToTime(endMin))}</div>
+          <div class="timeline-block-title">${escapeHtml(item.title)}</div>
+          <div class="timeline-block-time">${item.day ? 'Lendemain · ' : ''}${escapeHtml(item.time)}–${escapeHtml(minutesToTime(endMin))}</div>
           <div class="timeline-resize-handle"></div>
         </div>`;
     }).join('');
@@ -74,11 +68,11 @@ export function renderTimelineGrid(container, lanes, items, { onBlockClick, onIt
 
   container.innerHTML = `
     <div class="timeline-mobile-tabs">
-      ${lanes.map(l => `<button class="timeline-tab ${l.id === activeLaneId ? 'active' : ''}" data-lane-id="${l.id}">${escapeHtmlLocal(l.label)}</button>`).join('')}
+      ${lanes.map(l => `<button class="timeline-tab ${l.id === activeLaneId ? 'active' : ''}" data-lane-id="${l.id}">${escapeHtml(l.label)}</button>`).join('')}
     </div>
     <div class="timeline-grid" style="grid-template-columns:60px repeat(${lanes.length}, 1fr)">
       <div class="timeline-axis-header"></div>
-      ${lanes.map(l => `<div class="timeline-lane-header" data-lane-id="${l.id}" style="border-top-color:${l.color}">${escapeHtmlLocal(l.label)}</div>`).join('')}
+      ${lanes.map(l => `<div class="timeline-lane-header" data-lane-id="${l.id}" style="border-top-color:${l.color}">${escapeHtml(l.label)}</div>`).join('')}
       <div class="timeline-axis" style="height:${gridHeight}px">${hourMarkers()}</div>
       ${lanes.map(l => `<div class="timeline-lane-col" data-lane-id="${l.id}" style="height:${gridHeight}px"><div class="timeline-day-divider" style="top:${(1440 - DAY_START_MIN) * PX_PER_MIN}px"></div>${blocksHtmlForLane(l, items)}</div>`).join('')}
     </div>`;

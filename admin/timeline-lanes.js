@@ -1,8 +1,9 @@
-import { confirmDialog } from './ui-confirm.js?v=1';
+import { confirmDialog } from './ui-confirm.js?v=2';
 import { db } from '../firebase-init.js';
 import { mountPanel } from './ui-panel.js';
 import { collection, getDocs, doc, writeBatch, query, orderBy } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
 import { addDoc, updateDoc } from './audit.js?v=2';
+import { escapeHtml } from './ui-escape.js?v=1';
 
 const lanesCol = collection(db, 'timelineLanes');
 const runOfShowCol = collection(db, 'runOfShow');
@@ -44,13 +45,6 @@ export async function deleteLane(id) {
   });
   batch.delete(doc(db, 'timelineLanes', id));
   await batch.commit();
-}
-
-function escapeHtml(str) {
-  if (typeof str !== 'string') return '';
-  const div = document.createElement('div');
-  div.textContent = str;
-  return div.innerHTML;
 }
 
 export function openLaneManagerPanel(lanes, onChange) {

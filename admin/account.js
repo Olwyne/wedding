@@ -3,13 +3,7 @@ import {
   EmailAuthProvider, reauthenticateWithCredential, updatePassword
 } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
 import { mountPanel } from './ui-panel.js';
-
-function escapeHtml(str) {
-  if (typeof str !== 'string') return '';
-  const div = document.createElement('div');
-  div.textContent = str;
-  return div.innerHTML;
-}
+import { escapeHtml } from './ui-escape.js?v=1';
 
 export function openAccountPanel() {
   const user = auth.currentUser;

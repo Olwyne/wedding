@@ -1,6 +1,6 @@
-import { confirmDialog } from './ui-confirm.js?v=1';
+import { confirmDialog } from './ui-confirm.js?v=2';
 import { actionMenu } from './ui-menu.js?v=2';
-import { showToast } from './ui-toast.js?v=1';
+import { showToast } from './ui-toast.js?v=2';
 import { db, auth } from '../firebase-init.js';
 import { collection, getDocs, doc, getDoc } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
 import { addDoc, setDoc, updateDoc, deleteDoc } from './audit.js?v=2';
@@ -14,17 +14,11 @@ import {
 import { firebaseConfig } from '../firebase-config.js';
 import { SECTIONS } from './sections-registry.js?v=3';
 import { canWrite } from './permissions.js?v=2';
+import { escapeHtml } from './ui-escape.js?v=1';
 
 const adminsCol = collection(db, 'admins');
 const rolesCol = collection(db, 'roles');
 const LEVEL_LABELS = { none: 'Aucun', read: 'Lecture', write: 'Modification' };
-
-function escapeHtml(str) {
-  if (typeof str !== 'string') return '';
-  const div = document.createElement('div');
-  div.textContent = str;
-  return div.innerHTML;
-}
 
 function generatePassword(length = 12) {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';

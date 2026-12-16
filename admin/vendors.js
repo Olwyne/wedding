@@ -1,11 +1,12 @@
-import { confirmDialog } from './ui-confirm.js?v=1';
+import { confirmDialog } from './ui-confirm.js?v=2';
 import { actionMenu } from './ui-menu.js?v=2';
-import { showToast } from './ui-toast.js?v=1';
+import { showToast } from './ui-toast.js?v=2';
 import { db } from '../firebase-init.js';
 import { collection, getDocs, getDoc, doc } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
 import { addDoc, updateDoc, deleteDoc } from './audit.js?v=2';
 import { canWrite } from './permissions.js?v=2';
 import { mountPanel } from './ui-panel.js';
+import { escapeHtml } from './ui-escape.js?v=1';
 
 const vendorsCol = collection(db, 'vendors');
 
@@ -90,12 +91,6 @@ export async function loadCategories() {
   } catch { return CATEGORIES; }
 }
 let categoryList = CATEGORIES;
-
-function escapeHtml(str) {
-  if (typeof str !== 'string') return '';
-  // Guillemets aussi : le texte est utilisé dans des attributs (value="…", data-cat="…").
-  return str.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-}
 
 function fmtMoney(n) {
   return `${(Number(n) || 0).toFixed(2)} €`;

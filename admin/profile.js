@@ -1,9 +1,9 @@
-import { showToast } from './ui-toast.js?v=1';
+import { showToast } from './ui-toast.js?v=2';
 import { db, auth } from '../firebase-init.js';
 import { doc, getDoc } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
 import { updateDoc } from './audit.js?v=2';
-import { openAccountPanel } from './account.js?v=1';
-import { ensurePreviewToken } from './users.js?v=10';
+import { openAccountPanel } from './account.js?v=2';
+import { ensurePreviewToken } from './users.js?v=11';
 
 const toHex = (buf) => Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
 const fmtDate = (iso) => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });

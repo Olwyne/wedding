@@ -1,10 +1,11 @@
 import { db } from '../firebase-init.js';
 import { collection, getDocs, doc, query, orderBy } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
 import { addDoc, updateDoc } from './audit.js?v=2';
-import { loadGuests } from './guests.js?v=13';
-import { loadVendors } from './vendors.js?v=19';
-import { loadUsers } from './users.js?v=10';
+import { loadGuests } from './guests.js?v=14';
+import { loadVendors } from './vendors.js?v=20';
+import { loadUsers } from './users.js?v=11';
 import { mountPanel } from './ui-panel.js';
+import { escapeHtml } from './ui-escape.js?v=1';
 
 const tasksCol = collection(db, 'tasks');
 
@@ -18,13 +19,6 @@ export const MILESTONES = [
   ['1-3', '1-3 mois avant'],
   ['week', 'Semaine du mariage'],
 ];
-
-export function escapeHtml(str) {
-  if (typeof str !== 'string') return '';
-  const div = document.createElement('div');
-  div.textContent = str;
-  return div.innerHTML;
-}
 
 export async function loadTasks() {
   const snap = await getDocs(query(tasksCol, orderBy('order')));

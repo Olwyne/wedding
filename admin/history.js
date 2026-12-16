@@ -1,5 +1,6 @@
 import { db } from '../firebase-init.js';
 import { collection, getDocs, query, orderBy, limit } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+import { escapeHtml } from './ui-escape.js?v=1';
 
 const COLLECTION_LABELS = {
   blocks: 'Blocs', vendors: 'Prestations', guests: 'Invités', tables: 'Tables', events: 'Événements',
@@ -11,10 +12,6 @@ const ACTION_BADGE = { create: 'badge-confirmed', update: 'badge-booked', delete
 
 let filterCollection = '';
 let filterWho = '';
-
-function escapeHtml(str) {
-  return String(str ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-}
 
 const fmtDate = (iso) => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
 

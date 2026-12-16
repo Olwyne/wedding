@@ -1,24 +1,19 @@
-import { showToast } from './ui-toast.js?v=1';
+import { showToast } from './ui-toast.js?v=2';
 import { db } from '../firebase-init.js';
 import { doc, getDoc } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
 import { setDoc, updateDoc } from './audit.js?v=2';
-import { confirmDialog } from './ui-confirm.js?v=1';
+import { confirmDialog } from './ui-confirm.js?v=2';
 import { actionMenu } from './ui-menu.js?v=2';
 import { mountPanel } from './ui-panel.js';
-import { loadVendors, paidAmount, coveredAmount, loadCategories } from './vendors.js?v=19';
+import { loadVendors, paidAmount, coveredAmount, loadCategories } from './vendors.js?v=20';
 import { canWrite } from './permissions.js?v=2';
+import { escapeHtml } from './ui-escape.js?v=1';
 
 const budgetDocRef = doc(db, 'settings', 'budget');
 
 const PENCIL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>';
 
 const ENGAGED_STATUSES = ['contacted', 'booked', 'paid'];
-
-function escapeHtml(str) {
-  if (typeof str !== 'string') return '';
-  // Guillemets aussi : le texte est utilisé dans des attributs (value="…", data-cat="…").
-  return str.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-}
 
 function fmtMoney(n) {
   return `${(Number(n) || 0).toFixed(2)} €`;

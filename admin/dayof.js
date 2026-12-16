@@ -1,25 +1,19 @@
-import { confirmDialog } from './ui-confirm.js?v=1';
+import { confirmDialog } from './ui-confirm.js?v=2';
 import { actionMenu } from './ui-menu.js?v=2';
-import { showToast } from './ui-toast.js?v=1';
+import { showToast } from './ui-toast.js?v=2';
 import { db } from '../firebase-init.js';
 import { collection, getDocs, doc, query, orderBy } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
 import { addDoc, updateDoc, deleteDoc } from './audit.js?v=2';
 import { canWrite } from './permissions.js?v=2';
-import { loadGuests } from './guests.js?v=13';
+import { loadGuests } from './guests.js?v=14';
 import { mountPanel } from './ui-panel.js';
-import { loadVendors } from './vendors.js?v=19';
-import { loadLanes, GENERAL_LANE_ID, GENERAL_LANE, openLaneManagerPanel } from './timeline-lanes.js?v=7';
-import { renderTimelineGrid } from './dayof-timeline.js?v=6';
+import { loadVendors } from './vendors.js?v=20';
+import { loadLanes, GENERAL_LANE_ID, GENERAL_LANE, openLaneManagerPanel } from './timeline-lanes.js?v=8';
+import { renderTimelineGrid } from './dayof-timeline.js?v=7';
+import { escapeHtml } from './ui-escape.js?v=1';
 
 const dayOfCol = collection(db, 'runOfShow');
 let currentView = 'table';
-
-function escapeHtml(str) {
-  if (typeof str !== 'string') return '';
-  const div = document.createElement('div');
-  div.textContent = str;
-  return div.innerHTML;
-}
 
 async function loadRunOfShow() {
   const snap = await getDocs(query(dayOfCol, orderBy('time')));

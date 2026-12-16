@@ -1,14 +1,15 @@
 import './ui-menu.js?v=2';
-import { confirmDialog } from './ui-confirm.js?v=1';
-import { showToast } from './ui-toast.js?v=1';
+import { confirmDialog } from './ui-confirm.js?v=2';
+import { showToast } from './ui-toast.js?v=2';
 import { db } from '../firebase-init.js';
 import { collection, getDocs, doc } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
 import { setDoc, updateDoc, deleteDoc } from './audit.js?v=2';
-import { loadEvents } from './events.js?v=7';
+import { loadEvents } from './events.js?v=8';
 import { canWrite } from './permissions.js?v=2';
 import { loadChildrenAllowed } from './settings.js?v=2';
-import { sendEmailWithConfirm } from './email.js?v=2';
+import { sendEmailWithConfirm } from './email.js?v=3';
 import { mountPanel } from './ui-panel.js';
+import { escapeHtml } from './ui-escape.js?v=1';
 
 const guestsCol = collection(db, 'guests');
 
@@ -25,13 +26,6 @@ export const SIDE_BADGE  = { marie: 'badge-marie', mariee: 'badge-mariee', deux:
 
 const LINK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>';
 const CHECK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
-
-function escapeHtml(str) {
-  if (typeof str !== 'string') return '';
-  const div = document.createElement('div');
-  div.textContent = str;
-  return div.innerHTML;
-}
 
 function generateToken(length = 12) {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';

@@ -1,3 +1,4 @@
+import { escapeHtml } from './ui-escape.js?v=1';
 // Accessible replacement for native confirm()/alert().
 
 /**
@@ -49,6 +50,3 @@ export function confirmDialog({ title, message, confirmLabel = 'Confirmer', canc
   });
 }
 
-function escapeHtml(str) {
-  return String(str).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-}

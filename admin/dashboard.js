@@ -1,13 +1,7 @@
-import { loadGuests, computeStats, renderStatsBar, COUPLE } from './guests.js?v=27';
-import { loadEvents } from './events.js?v=7';
+import { loadGuests, computeStats, renderStatsBar, COUPLE } from './guests.js?v=28';
+import { loadEvents } from './events.js?v=8';
 import { canRead } from './permissions.js?v=2';
-
-function escapeHtml(str) {
-  if (typeof str !== 'string') return '';
-  const div = document.createElement('div');
-  div.textContent = str;
-  return div.innerHTML;
-}
+import { escapeHtml } from './ui-escape.js?v=1';
 
 function computeEventStats(guests, events) {
   return events

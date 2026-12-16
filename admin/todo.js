@@ -1,13 +1,14 @@
-import { confirmDialog } from './ui-confirm.js?v=1';
+import { confirmDialog } from './ui-confirm.js?v=2';
 import { actionMenu } from './ui-menu.js?v=2';
 import { db } from '../firebase-init.js';
 import { collection, doc } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
 import { addDoc, updateDoc, deleteDoc } from './audit.js?v=2';
 import { canWrite } from './permissions.js?v=2';
-import { loadGuests } from './guests.js?v=13';
-import { loadVendors } from './vendors.js?v=19';
-import { loadUsers } from './users.js?v=10';
-import { loadTasks, escapeHtml, STATUS_LABELS, MILESTONES, openTaskPanel } from './tasks-shared.js?v=6';
+import { loadGuests } from './guests.js?v=14';
+import { loadVendors } from './vendors.js?v=20';
+import { loadUsers } from './users.js?v=11';
+import { escapeHtml } from './ui-escape.js?v=1';
+import { loadTasks, STATUS_LABELS, MILESTONES, openTaskPanel } from './tasks-shared.js?v=7';
 
 const tasksCol = collection(db, 'tasks');
 

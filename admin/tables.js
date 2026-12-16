@@ -1,23 +1,17 @@
-import { confirmDialog } from './ui-confirm.js?v=1';
-import { showToast } from './ui-toast.js?v=1';
+import { confirmDialog } from './ui-confirm.js?v=2';
+import { showToast } from './ui-toast.js?v=2';
 import { db } from '../firebase-init.js';
 import { collection, getDocs, doc, arrayUnion, arrayRemove } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
 import { addDoc, updateDoc, deleteDoc } from './audit.js?v=2';
-import { loadGuests } from './guests.js?v=13';
+import { loadGuests } from './guests.js?v=14';
 import { canWrite } from './permissions.js?v=2';
 import { mountPanel } from './ui-panel.js';
+import { escapeHtml } from './ui-escape.js?v=1';
 
 const tablesCol = collection(db, 'tables');
 
 const STATUS_LABELS = { confirmed: 'Confirmé', declined: 'Décliné', pending: 'En attente' };
 const STATUS_BADGE = { confirmed: 'badge-confirmed', declined: 'badge-declined', pending: 'badge-pending' };
-
-function escapeHtml(str) {
-  if (typeof str !== 'string') return '';
-  const div = document.createElement('div');
-  div.textContent = str;
-  return div.innerHTML;
-}
 
 // Returns [{name, type}] for a guest, always at least 1 entry
 function personsOf(guest) {

@@ -1,3 +1,4 @@
+import { escapeHtml } from './ui-escape.js?v=1';
 // Announced toast with optional undo: destructive actions get a grace window.
 
 let container = null;
@@ -44,6 +45,3 @@ export function showToast({ message, onUndo, commit, duration = 6000, tone = 'de
   return { dismiss: () => { clearTimeout(timer); toast.remove(); } };
 }
 
-function escapeHtml(str) {
-  return String(str).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-}

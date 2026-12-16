@@ -1,5 +1,6 @@
 import { auth } from '../firebase-init.js';
 import { mountPanel } from './ui-panel.js';
+import { escapeHtml } from './ui-escape.js?v=1';
 
 const TYPE_LABELS = {
   relance: 'relance',
@@ -12,13 +13,6 @@ const TYPE_SUBJECTS = {
   rappel: 'Sophie & Ruiyuan : on se retrouve bientôt !',
   account: 'Accès admin : site de mariage Sophie & Ruiyuan',
 };
-
-function escapeHtml(str) {
-  if (typeof str !== 'string') return '';
-  const div = document.createElement('div');
-  div.textContent = str;
-  return div.innerHTML;
-}
 
 function buildRecipientList(recipients) {
   if (recipients.length === 1) {

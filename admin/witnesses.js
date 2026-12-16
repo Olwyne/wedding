@@ -1,9 +1,10 @@
-import { showToast } from './ui-toast.js?v=1';
+import { showToast } from './ui-toast.js?v=2';
 import { db } from '../firebase-init.js';
 import { doc, deleteField } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
 import { updateDoc } from './audit.js?v=2';
-import { loadGuests, SIDE_LABELS, SIDE_BADGE } from './guests.js?v=13';
+import { loadGuests, SIDE_LABELS, SIDE_BADGE } from './guests.js?v=14';
 import { canWrite } from './permissions.js?v=2';
+import { escapeHtml } from './ui-escape.js?v=1';
 
 const SIDES = [
   { id: 'marie', label: 'Marié' },
@@ -17,13 +18,6 @@ const HONNEUR_TYPES = [
 
 let cachedGuests = [];
 let editableGlobal = false;
-
-function escapeHtml(str) {
-  if (typeof str !== 'string') return '';
-  const div = document.createElement('div');
-  div.textContent = str;
-  return div.innerHTML;
-}
 
 // Returns [{name, type}] for a guest
 function personsOf(guest) {

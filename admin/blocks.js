@@ -1,4 +1,4 @@
-import { confirmDialog } from './ui-confirm.js?v=1';
+import { confirmDialog } from './ui-confirm.js?v=2';
 import { actionMenu } from './ui-menu.js?v=2';
 import { db } from '../firebase-init.js';
 import { collection, getDocs, doc, query, orderBy, writeBatch } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
@@ -6,16 +6,10 @@ import { addDoc, updateDoc, deleteDoc } from './audit.js?v=2';
 import { canWrite } from './permissions.js?v=2';
 import { sanitizeHtml, mountRichEditor } from './richtext.js?v=1';
 import { mountPanel } from './ui-panel.js';
+import { escapeHtml } from './ui-escape.js?v=1';
 
 const blocksCol = collection(db, 'blocks');
 let activeAudience = 'invite';
-
-function escapeHtml(str) {
-  if (typeof str !== 'string') return '';
-  const div = document.createElement('div');
-  div.textContent = str;
-  return div.innerHTML;
-}
 
 // Every block type's schema. audience: 'invite' | 'public' | 'both' controls which
 // sub-tab it's offered in when creating a new block.
