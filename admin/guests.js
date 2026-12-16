@@ -280,7 +280,7 @@ export function renderStatsBar(stats) {
         ${statSub({ adults: stats.adults, children: stats.children })}
       </div>
       <div class="stat-card stat-confirmed">
-        <div class="stat-value">${withCouple(stats.confirmed - COUPLE)}</div>
+        <div class="stat-value">${stats.confirmed}</div>
         <div class="stat-label">Confirmés</div>
         ${statSub(stats.totals.confirmed, COUPLE)}
       </div>
