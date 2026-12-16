@@ -5,7 +5,7 @@ import { collection, doc } from 'https://www.gstatic.com/firebasejs/10.7.1/fireb
 import { addDoc, updateDoc, deleteDoc } from './audit.js?v=2';
 import { canWrite } from './permissions.js?v=2';
 import { loadGuests } from './guests.js?v=13';
-import { loadVendors } from './vendors.js?v=10';
+import { loadVendors } from './vendors.js?v=16';
 import { loadUsers } from './users.js?v=10';
 import { loadTasks, escapeHtml, STATUS_LABELS, MILESTONES, openTaskPanel } from './tasks-shared.js?v=6';
 

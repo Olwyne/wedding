@@ -2,7 +2,7 @@ import { confirmDialog } from './ui-confirm.js?v=1';
 import { actionMenu } from './ui-menu.js?v=2';
 import { showToast } from './ui-toast.js?v=1';
 import { db } from '../firebase-init.js';
-import { collection, getDocs, doc } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+import { collection, getDocs, getDoc, doc } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
 import { addDoc, updateDoc, deleteDoc } from './audit.js?v=2';
 import { canWrite } from './permissions.js?v=2';
 import { mountPanel } from './ui-panel.js';
@@ -82,6 +82,15 @@ export const CATEGORIES = [
   'Nuit de noce', 'Cadeaux', 'Lune de miel', 'Cartes de remerciements', 'Extras', 'Autre',
 ];
 
+// Liste des catégories en base (settings/budget.categories); CATEGORIES sert de valeur initiale tant qu'elle n'y est pas.
+export async function loadCategories() {
+  try {
+    const list = (await getDoc(doc(db, 'settings', 'budget'))).data()?.categories;
+    return Array.isArray(list) && list.length ? list : CATEGORIES;
+  } catch { return CATEGORIES; }
+}
+let categoryList = CATEGORIES;
+
 function escapeHtml(str) {
   if (typeof str !== 'string') return '';
   const div = document.createElement('div');
@@ -134,6 +143,7 @@ export async function renderVendorsTab() {
   const panel = document.getElementById('tab-vendors');
   panel.innerHTML = '<p style="padding:20px;color:var(--muted)">Chargement…</p>';
 
+  categoryList = await loadCategories();
   const editable = canWrite('vendors');
   document.getElementById('section-action').innerHTML = editable
     ? '<button id="add-vendor-btn" class="btn-primary">+ Ajouter une prestation</button>'
@@ -273,7 +283,7 @@ function openVendorPanel(id, vendors) {
   const payments = (vendor?.payments || []).map(p => ({ ...p }));
 
   const v = (key) => escapeHtml(vendor?.[key] ?? '');
-  const isCustomCategory = vendor?.category && !CATEGORIES.includes(vendor.category);
+  const isCustomCategory = vendor?.category && !categoryList.includes(vendor.category);
 
   const overlay = document.createElement('div');
   overlay.className = 'panel-overlay';
@@ -289,7 +299,7 @@ function openVendorPanel(id, vendors) {
       <label class="field">
         <span>Catégorie</span>
         <select id="v-category">
-          ${CATEGORIES.map(c => `<option value="${c}" ${(isCustomCategory ? c === 'Autre' : vendor?.category === c) ? 'selected' : ''}>${c}</option>`).join('')}
+          ${(categoryList.includes('Autre') ? categoryList : [...categoryList, 'Autre']).map(c => `<option value="${c}" ${(isCustomCategory ? c === 'Autre' : vendor?.category === c) ? 'selected' : ''}>${c}</option>`).join('')}
         </select>
       </label>
       <label class="field" id="v-category-custom-field" ${isCustomCategory ? '' : 'hidden'}>
