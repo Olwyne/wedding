@@ -7,12 +7,11 @@ import { renderVendorsTab } from './vendors.js?v=15';
 import { renderBudgetTab } from './budget.js?v=12';
 import { renderEventsTab } from './events.js?v=9';
 import { renderDayOfTab } from './dayof.js?v=13';
-import { renderTodoTab } from './todo.js?v=11';
+import { renderTodoTab } from './todo.js?v=12';
 import { renderCalendarTab } from './calendar.js?v=4';
-import { renderUsersTab, ensurePreviewToken } from './users.js?v=7';
-import { renderSettingsTab } from './settings.js?v=2';
+import { renderUsersTab } from './users.js?v=8';
+import { renderSettingsTab } from './settings.js?v=3';
 import { renderWitnessesTab } from './witnesses.js?v=6';
-import { openAccountPanel } from './account.js?v=1';
 import { canRead } from './permissions.js';
 import { SECTIONS as PERM_SECTIONS } from './sections-registry.js?v=2';
 
@@ -49,7 +48,8 @@ function sectionFromPath() {
 function updateNavVisibility() {
   PERM_SECTIONS.forEach(s => {
     const btn = document.querySelector(`.nav-item[data-section="${s.id}"]`);
-    if (btn) btn.hidden = !canRead(s.id);
+    // Settings always shows: it hosts "Mon compte" and the public-site shortcuts every user needs.
+    if (btn) btn.hidden = s.id !== 'settings' && !canRead(s.id);
   });
   // Hide a group label when every nav-item that follows it (up to the next
   // label) is hidden, so a reduced-permission user never sees an empty
@@ -82,7 +82,6 @@ function initNav() {
   document.querySelectorAll('.nav-item').forEach(btn => {
     btn.addEventListener('click', () => switchToSection(btn.dataset.section));
   });
-  document.getElementById('account-btn').addEventListener('click', openAccountPanel);
   window.addEventListener('popstate', () => switchToSection(sectionFromPath(), { push: false }));
 }
 
@@ -91,15 +90,6 @@ initAuth({
   onSignedIn: async (user) => {
     updateNavVisibility();
     switchToSection(sectionFromPath(), { push: false });
-    try {
-      const token = await ensurePreviewToken(user.uid);
-      if (token) {
-        const link = document.getElementById('sidebar-preview-link');
-        if (link) link.href = `../?invite=${token}`;
-      }
-    } catch (e) {
-      console.error('ensurePreviewToken failed', e);
-    }
   },
   onSignedOut: () => {},
 });

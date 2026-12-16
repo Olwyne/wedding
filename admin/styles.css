@@ -528,3 +528,8 @@ th.sortable:hover{color:var(--text)}
   .panel-body>*:not(.field),.panel-body>.field:has(textarea,.rich-editor-mount,select[multiple],input[type=file],.payment-list){grid-column:1/-1}
 }
 .panel-body>*{min-width:0}
+.filter-pill-quiet{font-size:11.5px;padding:4px 10px;background:transparent;border-style:dashed}
+.settings-row{margin-bottom:12px}
+.settings-row .btn-secondary{flex-shrink:0}
+.perm-bulk{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px;padding:10px 12px;background:var(--bg-subtle);border-radius:var(--radius-md);font-size:13px;color:var(--muted)}
+.perm-bulk .btn-secondary{min-height:30px;padding:4px 12px}

@@ -12,7 +12,6 @@ const tasksCol = collection(db, 'tasks');
 
 let currentView = 'date';
 let currentFilter = 'todo';
-let showHidden = false;
 
 const taskMenu = (t) => actionMenu([
   { cls: 'btn-edit-task', label: 'Modifier', attrs: `data-id="${t.id}"` },
@@ -247,29 +246,29 @@ export async function renderTodoTab() {
     </div>`;
 
   const hiddenCount = tasks.filter(t => t.hidden).length;
-  const visible = showHidden ? tasks : tasks.filter(t => !t.hidden);
-  const hiddenToggle = hiddenCount
-    ? `<p class="table-count"><button type="button" class="btn-secondary" id="toggle-hidden">${showHidden ? 'Cacher les tâches masquées' : `Afficher les tâches masquées (${hiddenCount})`}</button></p>`
-    : '';
+  if (currentFilter === 'hidden' && !hiddenCount) currentFilter = 'all';
+  const visible = tasks.filter(t => !t.hidden);
   const filterBar = currentView === 'kanban' ? '' : `
     <div class="todo-filters">
       ${FILTERS.map(([id, label]) =>
         `<button class="filter-pill ${currentFilter === id ? 'filter-pill-active' : ''}" data-filter="${id}">${label}</button>`
       ).join('')}
+      ${hiddenCount ? `<button class="filter-pill filter-pill-quiet ${currentFilter === 'hidden' ? 'filter-pill-active' : ''}" data-filter="hidden" title="Tâches masquées">Masquées (${hiddenCount})</button>` : ''}
     </div>`;
   const seedBtn = editable && !tasks.some(t => t.milestone)
     ? '<p><button id="seed-checklist-btn" class="btn-secondary">Générer la checklist type</button></p>'
     : '';
 
-  const filtered = currentView === 'kanban' || currentFilter === 'all' ? visible : visible.filter(t => t.status === currentFilter);
+  const filtered = currentView === 'kanban' || currentFilter === 'all' ? visible
+    : currentFilter === 'hidden' ? tasks.filter(t => t.hidden)
+    : visible.filter(t => t.status === currentFilter);
   const body = currentView === 'list'
     ? renderFreeView(filtered, guestsById, vendorsById, adminsById, editable)
     : currentView === 'kanban'
       ? renderKanbanView(filtered, editable)
       : renderChecklistView(filtered, editable);
 
-  panel.innerHTML = viewToggle + seedBtn + hiddenToggle + filterBar + body;
-  panel.querySelector('#toggle-hidden')?.addEventListener('click', () => { showHidden = !showHidden; renderTodoTab(); });
+  panel.innerHTML = viewToggle + seedBtn + filterBar + body;
 
   panel.querySelectorAll('[data-view]').forEach(btn =>
     btn.addEventListener('click', () => { currentView = btn.dataset.view; renderTodoTab(); })

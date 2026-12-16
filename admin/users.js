@@ -166,7 +166,12 @@ export async function renderUsersTab() {
 }
 
 function renderPermissionFields(permissions, lockUsersField) {
-  return SECTIONS.map(s => {
+  const bulk = `
+    <div class="perm-bulk">
+      <span>Tout mettre à</span>
+      ${['none', 'read', 'write'].map(level => `<button type="button" class="btn-secondary perm-bulk-btn" data-level="${level}">${LEVEL_LABELS[level]}</button>`).join('')}
+    </div>`;
+  return bulk + SECTIONS.map(s => {
     const current = permissions?.[s.id] || 'none';
     const locked = lockUsersField && s.id === 'users';
     return `
@@ -246,6 +251,12 @@ function openUserPanel(id, users) {
       panelEl.querySelector('#copy-password').textContent = 'Copié !';
     });
   }
+
+  panelEl.querySelectorAll('.perm-bulk-btn').forEach(btn =>
+    btn.addEventListener('click', () => {
+      panelEl.querySelectorAll('select[id^="perm-"]:not(:disabled)').forEach(sel => { sel.value = btn.dataset.level; });
+    })
+  );
 
   panelEl.querySelector('#panel-save').addEventListener('click', async () => {
     const saveBtn = panelEl.querySelector('#panel-save');

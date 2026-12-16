@@ -2,6 +2,9 @@ import { showToast } from './ui-toast.js?v=1';
 import { db } from '../firebase-init.js';
 import { doc, getDoc, setDoc } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
 import { canWrite } from './permissions.js';
+import { auth } from '../firebase-init.js';
+import { openAccountPanel } from './account.js?v=1';
+import { ensurePreviewToken } from './users.js?v=8';
 
 const generalDocRef = doc(db, 'settings', 'general');
 
@@ -62,6 +65,29 @@ export async function renderSettingsTab() {
   }
 
   panel.innerHTML = `
+    <h3 class="dashboard-subtitle">Mon espace</h3>
+    <div class="settings-row">
+      <div style="flex:1">
+        <div class="settings-row-title">Mon compte</div>
+        <div class="settings-row-sub">Changer mon mot de passe.</div>
+      </div>
+      <button type="button" id="settings-account-btn" class="btn-secondary">Ouvrir</button>
+    </div>
+    <div class="settings-row">
+      <div style="flex:1">
+        <div class="settings-row-title">Site public</div>
+        <div class="settings-row-sub">Voir le site tel que les invités le découvrent.</div>
+      </div>
+      <a href="../" target="_blank" rel="noopener" class="btn-secondary" style="text-decoration:none">Ouvrir</a>
+    </div>
+    <div class="settings-row">
+      <div style="flex:1">
+        <div class="settings-row-title">Invitation simulée</div>
+        <div class="settings-row-sub">Voir le site avec une invitation d'exemple.</div>
+      </div>
+      <a id="settings-preview-link" href="../?invite=EXEMPLE" target="_blank" rel="noopener" class="btn-secondary" style="text-decoration:none">Ouvrir</a>
+    </div>
+    <h3 class="dashboard-subtitle">Paramètres du site</h3>
     <div class="settings-row">
       <div style="flex:1">
         <div class="settings-row-title">Enfants</div>
@@ -90,6 +116,15 @@ export async function renderSettingsTab() {
       </div>
       <input type="datetime-local" id="setting-rsvp-deadline" ${editable ? '' : 'disabled'} style="min-width:220px" value="${deadlineInputVal}">
     </div>`;
+
+  panel.querySelector('#settings-account-btn').addEventListener('click', openAccountPanel);
+  const uid = auth.currentUser?.uid;
+  if (uid) {
+    ensurePreviewToken(uid).then(token => {
+      const link = panel.querySelector('#settings-preview-link');
+      if (token && link) link.href = `../?invite=${token}`;
+    }).catch(err => console.error('ensurePreviewToken failed', err));
+  }
 
   if (editable) {
     panel.querySelector('#setting-children-mode').addEventListener('change', async e => {
