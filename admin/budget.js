@@ -189,6 +189,7 @@ export async function renderBudgetTab() {
       </div>
       <h3 class="dashboard-subtitle">Par catégorie</h3>
       ${renderCategoryTable(categoryStats, editable, editingKeys)}
+      ${editable ? '<form class="add-cat-form" style="display:flex;gap:8px;margin-top:12px"><input class="add-cat-input" placeholder="Nouvelle catégorie" maxlength="60" aria-label="Nom de la nouvelle catégorie" required><button type="submit" class="btn-secondary">+ Ajouter une catégorie</button></form>' : ''}
       ${editable && hidden.length ? `<p class="table-count" style="margin-top:10px">${hidden.length} ligne(s) masquée(s) · <button type="button" class="btn-secondary show-hidden-btn">Tout afficher</button></p>` : ''}`;
 
     if (!editable) return;
@@ -199,6 +200,21 @@ export async function renderBudgetTab() {
     }
     panel.querySelectorAll('.hide-cat-btn').forEach(btn => {
       btn.addEventListener('click', () => setHidden([...hidden, btn.dataset.cat]));
+    });
+    panel.querySelector('.add-cat-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = panel.querySelector('.add-cat-input').value.trim();
+      if (!name) return;
+      if (allStats.some(c => c.category.toLowerCase() === name.toLowerCase())) {
+        showToast({ message: `La catégorie « ${name} » existe déjà.`, tone: 'error' });
+        return;
+      }
+      try {
+        const next = [...categoryList, name];
+        await updateDoc(budgetDocRef, { categories: next });
+        categoryList = next;
+        renderView();
+      } catch (err) { showToast({ message: `Erreur : ${err.message}`, tone: 'error' }); }
     });
     panel.querySelectorAll('.delete-cat-btn').forEach(btn => {
       btn.addEventListener('click', async () => {
