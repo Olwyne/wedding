@@ -5,7 +5,7 @@ import { setDoc, updateDoc } from './audit.js?v=2';
 import { confirmDialog } from './ui-confirm.js?v=1';
 import { actionMenu } from './ui-menu.js?v=2';
 import { mountPanel } from './ui-panel.js';
-import { loadVendors, paidAmount, coveredAmount, loadCategories } from './vendors.js?v=18';
+import { loadVendors, paidAmount, coveredAmount, loadCategories } from './vendors.js?v=19';
 import { canWrite } from './permissions.js?v=2';
 
 const budgetDocRef = doc(db, 'settings', 'budget');
@@ -16,9 +16,8 @@ const ENGAGED_STATUSES = ['contacted', 'booked', 'paid'];
 
 function escapeHtml(str) {
   if (typeof str !== 'string') return '';
-  const div = document.createElement('div');
-  div.textContent = str;
-  return div.innerHTML;
+  // Guillemets aussi : le texte est utilisé dans des attributs (value="…", data-cat="…").
+  return str.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
 function fmtMoney(n) {

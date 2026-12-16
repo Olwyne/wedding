@@ -93,9 +93,8 @@ let categoryList = CATEGORIES;
 
 function escapeHtml(str) {
   if (typeof str !== 'string') return '';
-  const div = document.createElement('div');
-  div.textContent = str;
-  return div.innerHTML;
+  // Guillemets aussi : le texte est utilisé dans des attributs (value="…", data-cat="…").
+  return str.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
 function fmtMoney(n) {
@@ -308,7 +307,7 @@ function openVendorPanel(id, vendors) {
       <label class="field">
         <span>Catégorie</span>
         <select id="v-category">
-          ${(categoryList.includes('Autre') ? categoryList : [...categoryList, 'Autre']).map(c => `<option value="${c}" ${(isCustomCategory ? c === 'Autre' : vendor?.category === c) ? 'selected' : ''}>${c}</option>`).join('')}
+          ${(categoryList.includes('Autre') ? categoryList : [...categoryList, 'Autre']).map(c => `<option value="${escapeHtml(c)}" ${(isCustomCategory ? c === 'Autre' : vendor?.category === c) ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
         </select>
       </label>
       <label class="field" id="v-category-custom-field" ${isCustomCategory ? '' : 'hidden'}>

@@ -7,7 +7,7 @@ import { addDoc, updateDoc, deleteDoc } from './audit.js?v=2';
 import { canWrite } from './permissions.js?v=2';
 import { loadGuests } from './guests.js?v=13';
 import { mountPanel } from './ui-panel.js';
-import { loadVendors } from './vendors.js?v=18';
+import { loadVendors } from './vendors.js?v=19';
 import { loadLanes, GENERAL_LANE_ID, GENERAL_LANE, openLaneManagerPanel } from './timeline-lanes.js?v=7';
 import { renderTimelineGrid } from './dayof-timeline.js?v=6';
 
