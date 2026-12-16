@@ -67,7 +67,7 @@ service cloud.firestore {
     }
 
     match /settings/budget {
-      allow read: if perm('budget') in ['read', 'write'];
+      allow read: if perm('budget') in ['read', 'write'] || perm('vendors') in ['read', 'write'];
       allow write: if perm('budget') == 'write';
     }
 

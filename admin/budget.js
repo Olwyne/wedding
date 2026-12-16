@@ -1,8 +1,9 @@
 import { showToast } from './ui-toast.js?v=1';
 import { db } from '../firebase-init.js';
 import { doc, getDoc } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
-import { setDoc } from './audit.js?v=2';
-import { loadVendors, paidAmount, CATEGORIES } from './vendors.js?v=10';
+import { setDoc, updateDoc } from './audit.js?v=2';
+import { confirmDialog } from './ui-confirm.js?v=1';
+import { loadVendors, paidAmount, loadCategories } from './vendors.js?v=16';
 import { canWrite } from './permissions.js?v=2';
 
 const budgetDocRef = doc(db, 'settings', 'budget');
@@ -46,9 +47,9 @@ async function saveCategoryTarget(category, categoryTargets, value) {
   await setDoc(budgetDocRef, { categoryTargets: next }, { merge: true });
 }
 
-function computeCategoryStats(vendors, categoryTargets) {
+function computeCategoryStats(vendors, categoryTargets, categoryList) {
   const byCategory = {};
-  CATEGORIES.forEach(cat => {
+  categoryList.forEach(cat => {
     byCategory[cat] = { category: cat, engaged: 0, paid: 0 };
   });
   vendors.forEach(v => {
@@ -87,6 +88,7 @@ function renderTargetCell(key, value, editable, editingKeys) {
     </div>`;
 }
 
+const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14"/></svg>';
 const EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><path d="m1 1 22 22"/></svg>';
 
 function renderCategoryTable(categoryStats, editable, editingKeys) {
@@ -104,7 +106,7 @@ function renderCategoryTable(categoryStats, editable, editingKeys) {
             <td>${fmtMoney(c.engaged)}</td>
             <td>${fmtMoney(c.paid)}</td>
             <td>${fmtMoney(c.engaged - c.paid)}</td>
-            ${editable ? `<td><button type="button" class="btn-icon hide-cat-btn" data-cat="${escapeHtml(c.category)}" title="Masquer cette ligne" aria-label="Masquer">${EYE_OFF}</button></td>` : ''}
+            ${editable ? `<td><button type="button" class="btn-icon hide-cat-btn" data-cat="${escapeHtml(c.category)}" title="Masquer cette ligne" aria-label="Masquer">${EYE_OFF}</button>${c.category === 'Autre' ? '' : `<button type="button" class="btn-icon delete-cat-btn" data-cat="${escapeHtml(c.category)}" title="Supprimer cette catégorie" aria-label="Supprimer">${TRASH}</button>`}</td>` : ''}
           </tr>`).join('')}
       </tbody>
     </table></div>`;
@@ -118,9 +120,9 @@ export async function renderBudgetTab() {
   const editable = canWrite('budget');
   const editingKeys = new Set();
 
-  let vendors, budgetDoc;
+  let vendors, budgetDoc, categoryList;
   try {
-    [vendors, budgetDoc] = await Promise.all([loadVendors(), loadBudgetDoc()]);
+    [vendors, budgetDoc, categoryList] = await Promise.all([loadVendors(), loadBudgetDoc(), loadCategories()]);
   } catch (err) {
     panel.innerHTML = `<p style="padding:20px;color:var(--danger)">Erreur : ${escapeHtml(err.message)}</p>`;
     return;
@@ -158,7 +160,7 @@ export async function renderBudgetTab() {
           <div class="progress-bar"><div class="progress-bar-fill${raw > 100 ? ' over' : ''}" style="width:${Math.min(100, raw)}%"></div></div>
         </div>`;
     };
-    const allStats = computeCategoryStats(vendors, categoryTargets);
+    const allStats = computeCategoryStats(vendors, categoryTargets, categoryList);
     const categoryStats = allStats.filter(c => !hidden.includes(c.category));
     const totalCategoryTargets = allStats.reduce((sum, c) => sum + c.target, 0);
     const categoryTargetsOverBudget = target > 0 && totalCategoryTargets > target;
@@ -197,6 +199,23 @@ export async function renderBudgetTab() {
     }
     panel.querySelectorAll('.hide-cat-btn').forEach(btn => {
       btn.addEventListener('click', () => setHidden([...hidden, btn.dataset.cat]));
+    });
+    panel.querySelectorAll('.delete-cat-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const cat = btn.dataset.cat;
+        if (vendors.some(v => (v.category || 'Autre') === cat)) {
+          showToast({ message: `Des prestations utilisent « ${cat} » : changez leur catégorie avant de la supprimer.`, tone: 'error' });
+          return;
+        }
+        if (!(await confirmDialog({ title: `Supprimer « ${cat} » ?`, message: 'La catégorie et son objectif seront supprimés définitivement.', confirmLabel: 'Supprimer', danger: true }))) return;
+        const { [cat]: _removed, ...nextTargets } = categoryTargets;
+        const next = { categories: categoryList.filter(c => c !== cat), categoryTargets: nextTargets, hiddenCategories: hidden.filter(c => c !== cat) };
+        try {
+          await updateDoc(budgetDocRef, next); // updateDoc remplace les maps en entier (setDoc+merge garderait la clé)
+          categoryList = next.categories; categoryTargets = nextTargets; hidden = next.hiddenCategories;
+          renderView();
+        } catch (err) { showToast({ message: `Erreur : ${err.message}`, tone: 'error' }); }
+      });
     });
     panel.querySelector('.show-hidden-btn')?.addEventListener('click', () => setHidden([]));
 
