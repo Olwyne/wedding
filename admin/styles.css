@@ -533,3 +533,5 @@ th.sortable:hover{color:var(--text)}
 .settings-row .btn-secondary{flex-shrink:0}
 .perm-bulk{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px;padding:10px 12px;background:var(--bg-subtle);border-radius:var(--radius-md);font-size:13px;color:var(--muted)}
 .perm-bulk .btn-secondary{min-height:30px;padding:4px 12px}
+.perm-area{display:contents}
+.field-select{min-height:var(--control-h);padding:6px 12px;border:1px solid var(--border-input);border-radius:var(--radius-md);background:var(--admin-card);color:var(--text);font:inherit;font-size:13px}

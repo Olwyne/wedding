@@ -1,10 +1,11 @@
 import { showToast } from './ui-toast.js?v=1';
 import { db } from '../firebase-init.js';
-import { doc, getDoc, setDoc } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
-import { canWrite } from './permissions.js';
+import { doc, getDoc } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+import { setDoc, updateDoc } from './audit.js?v=2';
+import { canWrite } from './permissions.js?v=2';
 import { auth } from '../firebase-init.js';
 import { openAccountPanel } from './account.js?v=1';
-import { ensurePreviewToken } from './users.js?v=8';
+import { ensurePreviewToken } from './users.js?v=9';
 
 const generalDocRef = doc(db, 'settings', 'general');
 
@@ -35,6 +36,62 @@ async function loadSettings() {
     console.error('loadSettings failed', err);
     return {};
   }
+}
+
+const toHex = (buf) => Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
+
+async function wireMcp(panel) {
+  const uid = auth.currentUser?.uid;
+  if (!uid) return;
+  const adminRef = doc(db, 'admins', uid);
+  const enabledEl = panel.querySelector('#mcp-enabled');
+  const genBtn = panel.querySelector('#mcp-generate');
+  const noteEl = panel.querySelector('#mcp-key-note');
+  let me = {};
+  try { me = (await getDoc(adminRef)).data() || {}; } catch (err) { console.error('load mcp state failed', err); return; }
+
+  const refresh = () => {
+    enabledEl.checked = !!me.mcpEnabled;
+    enabledEl.nextElementSibling.textContent = me.mcpEnabled ? 'Activé' : 'Désactivé';
+    genBtn.disabled = !me.mcpEnabled;
+    genBtn.textContent = me.mcpKeyHash ? 'Régénérer la clé' : 'Générer une clé';
+    noteEl.textContent = me.mcpKeyCreatedAt ? `Clé générée le ${new Date(me.mcpKeyCreatedAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}. Elle n'est affichée qu'à la génération.` : 'Aucune clé générée.';
+  };
+  enabledEl.disabled = false;
+  refresh();
+
+  enabledEl.addEventListener('change', async () => {
+    enabledEl.disabled = true;
+    try {
+      await updateDoc(adminRef, { mcpEnabled: enabledEl.checked });
+      me.mcpEnabled = enabledEl.checked;
+    } catch (err) {
+      showToast({ message: `Erreur : ${err.message}`, tone: 'error' });
+    }
+    enabledEl.disabled = false;
+    refresh();
+  });
+
+  genBtn.addEventListener('click', async () => {
+    genBtn.disabled = true;
+    try {
+      const bytes = crypto.getRandomValues(new Uint8Array(32));
+      const key = 'wmcp_' + btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      const hash = toHex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key)));
+      const mcpKeyCreatedAt = new Date().toISOString();
+      await updateDoc(adminRef, { mcpKeyHash: hash, mcpKeyCreatedAt });
+      me = { ...me, mcpKeyHash: hash, mcpKeyCreatedAt };
+      panel.querySelector('#mcp-key').textContent = key;
+      panel.querySelector('#mcp-key-box').hidden = false;
+      const copy = panel.querySelector('#mcp-copy');
+      copy.textContent = 'Copier';
+      copy.onclick = async () => { await navigator.clipboard.writeText(key); copy.textContent = 'Copié !'; };
+      showToast({ message: 'Clé générée : copie-la maintenant, elle ne sera plus affichée.', tone: 'success' });
+    } catch (err) {
+      showToast({ message: `Erreur : ${err.message}`, tone: 'error' });
+    }
+    refresh();
+  });
 }
 
 export async function renderSettingsTab() {
@@ -87,6 +144,21 @@ export async function renderSettingsTab() {
       </div>
       <a id="settings-preview-link" href="../?invite=EXEMPLE" target="_blank" rel="noopener" class="btn-secondary" style="text-decoration:none">Ouvrir</a>
     </div>
+    <div class="settings-row" id="mcp-row">
+      <div style="flex:1">
+        <div class="settings-row-title">Accès MCP (assistant IA)</div>
+        <div class="settings-row-sub">Clé personnelle : ce que fait l'assistant est enregistré à ton nom, avec tes droits. Désactivé par défaut.</div>
+        <div id="mcp-key-box" class="password-reveal" hidden style="margin-top:10px"><code id="mcp-key"></code><button type="button" class="btn-secondary" id="mcp-copy">Copier</button></div>
+        <div id="mcp-key-note" class="settings-row-sub" style="margin-top:6px"></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end">
+        <label class="settings-toggle">
+          <input type="checkbox" id="mcp-enabled" disabled>
+          <span class="settings-toggle-label">Désactivé</span>
+        </label>
+        <button type="button" class="btn-secondary" id="mcp-generate" disabled>Générer une clé</button>
+      </div>
+    </div>
     <h3 class="dashboard-subtitle">Paramètres du site</h3>
     <div class="settings-row">
       <div style="flex:1">
@@ -118,6 +190,7 @@ export async function renderSettingsTab() {
     </div>`;
 
   panel.querySelector('#settings-account-btn').addEventListener('click', openAccountPanel);
+  await wireMcp(panel);
   const uid = auth.currentUser?.uid;
   if (uid) {
     ensurePreviewToken(uid).then(token => {

@@ -1,6 +1,8 @@
 import { auth } from '../firebase-init.js';
 import { signInWithEmailAndPassword, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
-import { loadPermissions } from './permissions.js';
+import { loadPermissions } from './permissions.js?v=2';
+import { db } from '../firebase-init.js';
+import { doc, updateDoc } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
 
 export function initAuth({ onSignedIn, onSignedOut }) {
   const loginScreen = document.getElementById('login-screen');
@@ -27,6 +29,8 @@ export function initAuth({ onSignedIn, onSignedOut }) {
   onAuthStateChanged(auth, async (user) => {
     if (user) {
       await loadPermissions(user.uid);
+      // Best-effort: the Firestore rules must allow `lastLoginAt` on one's own admin doc.
+      updateDoc(doc(db, 'admins', user.uid), { lastLoginAt: new Date().toISOString() }).catch(() => {});
       loginScreen.hidden = true;
       dashboard.hidden = false;
       onSignedIn(user);

@@ -71,6 +71,18 @@ service cloud.firestore {
       allow write: if perm('budget') == 'write';
     }
 
+    match /roles/{roleId} {
+      allow read: if perm('users') in ['read', 'write'];
+      allow write: if perm('users') == 'write';
+    }
+
+    match /auditLog/{entryId} {
+      allow read: if perm('history') in ['read', 'write'];
+      allow create: if request.auth != null
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && request.resource.data.uid == request.auth.uid;
+    }
+
     match /admins/{uid} {
       allow get: if request.auth != null && request.auth.uid == uid;
       allow get, list: if perm('users') in ['read', 'write'] || perm('todo') in ['read', 'write'] || perm('calendar') in ['read', 'write'];
@@ -80,7 +92,7 @@ service cloud.firestore {
         || perm('users') == 'write';
       allow update: if perm('users') == 'write'
         || (request.auth != null && request.auth.uid == uid
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['previewToken']));
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['previewToken', 'lastLoginAt', 'mcpEnabled', 'mcpKeyHash', 'mcpKeyCreatedAt']));
       allow delete: if perm('users') == 'write';
     }
   }

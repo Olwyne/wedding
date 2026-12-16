@@ -2,7 +2,9 @@ import crypto from 'crypto';
 import { admin } from './lib/auth.js';
 
 // Remote MCP server (Streamable HTTP, stateless JSON-RPC): read + create/update, no delete.
-// Auth: `Authorization: Bearer $MCP_API_KEY`. `admins` is deliberately not exposed (previewToken).
+// Auth: `Authorization: Bearer <personal key>`, generated per user in back office Settings (only its SHA-256 is stored,
+// on admins/<uid>.mcpKeyHash, and only honoured while admins/<uid>.mcpEnabled is true). Every call acts as that user:
+// it is bounded by the user's own permissions and writes are recorded in `auditLog`. `admins` is deliberately not exposed.
 const COLLECTIONS = ['guests', 'events', 'tables', 'vendors', 'tasks', 'runOfShow', 'timelineLanes', 'blocks'];
 const SINGLE_DOCS = { general: 'settings/general', budget: 'settings/budget' };
 
@@ -73,12 +75,39 @@ const TOOLS = [
 
 const db = () => admin.firestore();
 
+// Which back-office permission section governs each MCP collection / settings doc.
+const SECTION_OF = {
+  guests: 'guests', events: 'events', tables: 'tables', vendors: 'vendors', tasks: 'todo',
+  runOfShow: 'dayof', timelineLanes: 'dayof', blocks: 'blocks', general: 'settings', budget: 'budget',
+};
+
+function need(user, target, level) {
+  const have = user.permissions?.[SECTION_OF[target]] || 'none';
+  const ok = level === 'read' ? have === 'read' || have === 'write' : have === 'write';
+  if (!ok) throw new Error('Permission refusée pour cet utilisateur');
+}
+
+async function logAudit(user, action, collection, docId, fields) {
+  try {
+    const who = [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email;
+    const changes = {};
+    for (const [k, v] of Object.entries(fields || {})) changes[k] = v == null ? '∅' : typeof v === 'object' ? '[…]' : String(v).slice(0, 80);
+    await db().collection('auditLog').add({
+      at: new Date().toISOString(), uid: user.uid, email: user.email || '', who: `${who} (MCP)`, via: 'mcp',
+      action, collection, docId, label: String(fields?.name || fields?.title || docId).slice(0, 80), changes,
+    });
+  } catch (e) {
+    console.warn('audit log failed', e.message);
+  }
+}
+
 // Firestore Timestamps → ISO strings so JSON stays readable.
 const plain = (v) => JSON.parse(JSON.stringify(v, (_, x) => (x?.toDate ? x.toDate().toISOString() : x)));
 
-async function callTool(name, args = {}) {
+async function callTool(name, args = {}, user) {
   if (name === 'list_collection') {
     if (!COLLECTIONS.includes(args.collection)) throw new Error('Unknown collection');
+    need(user, args.collection, 'read');
     const snap = await db().collection(args.collection).get();
     let docs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     if (args.collection === 'guests' && args.status) {
@@ -89,6 +118,7 @@ async function callTool(name, args = {}) {
   if (name === 'get_settings') {
     const path = SINGLE_DOCS[args.name];
     if (!path) throw new Error('Unknown settings doc');
+    need(user, args.name, 'read');
     const doc = await db().doc(path).get();
     return plain(doc.data() ?? null);
   }
@@ -99,20 +129,27 @@ async function callTool(name, args = {}) {
     }
     if (name === 'create_document') {
       if (!COLLECTIONS.includes(args.collection)) throw new Error('Unknown collection');
+      need(user, args.collection, 'write');
       const ref = await db().collection(args.collection).add({ ...fields, createdAt: new Date().toISOString() });
+      await logAudit(user, 'create', args.collection, ref.id, fields);
       return { id: ref.id };
     }
     if (name === 'update_document') {
       if (!COLLECTIONS.includes(args.collection) || !args.id) throw new Error('Unknown collection or missing id');
+      need(user, args.collection, 'write');
       await db().collection(args.collection).doc(args.id).update(fields); // throws if doc missing
+      await logAudit(user, 'update', args.collection, args.id, fields);
       return { ok: true };
     }
     const path = SINGLE_DOCS[args.name];
     if (!path) throw new Error('Unknown settings doc');
+    need(user, args.name, 'write');
     await db().doc(path).set(fields, { merge: true });
+    await logAudit(user, 'update', 'settings', args.name, fields);
     return { ok: true };
   }
   if (name === 'rsvp_summary') {
+    need(user, 'guests', 'read');
     const snap = await db().collection('guests').get();
     const out = { guests: snap.size, confirmed: 0, declined: 0, pending: 0, adults: 0, children: 0 };
     for (const d of snap.docs) {
@@ -129,16 +166,19 @@ async function callTool(name, args = {}) {
   throw new Error('Unknown tool');
 }
 
-function authorized(req) {
-  const key = process.env.MCP_API_KEY;
+// Resolves the Bearer key to the back-office user it was generated for (null if unknown or MCP disabled).
+async function authenticate(req) {
   const given = (req.headers.authorization || '').replace(/^Bearer /, '');
-  if (!key || !given) return false;
-  const a = crypto.createHash('sha256').update(given).digest();
-  const b = crypto.createHash('sha256').update(key).digest();
-  return crypto.timingSafeEqual(a, b);
+  if (!given) return null;
+  const hash = crypto.createHash('sha256').update(given).digest('hex');
+  const snap = await db().collection('admins').where('mcpKeyHash', '==', hash).limit(1).get();
+  if (snap.empty) return null;
+  const doc = snap.docs[0];
+  const data = doc.data();
+  return data.mcpEnabled === true ? { uid: doc.id, ...data } : null;
 }
 
-async function handleRpc(msg) {
+async function handleRpc(msg, user) {
   const { id, method, params } = msg;
   if (id === undefined) return null; // notification (e.g. notifications/initialized)
   const ok = (result) => ({ jsonrpc: '2.0', id, result });
@@ -155,7 +195,7 @@ async function handleRpc(msg) {
   if (method === 'tools/list') return ok({ tools: TOOLS });
   if (method === 'tools/call') {
     try {
-      const data = await callTool(params?.name, params?.arguments);
+      const data = await callTool(params?.name, params?.arguments, user);
       return ok({ content: [{ type: 'text', text: JSON.stringify(data) }] });
     } catch (e) {
       return ok({ isError: true, content: [{ type: 'text', text: e.message }] });
@@ -165,12 +205,13 @@ async function handleRpc(msg) {
 }
 
 export default async function handler(req, res) {
-  if (!authorized(req)) return res.status(401).json({ error: 'Unauthorized' });
+  const user = await authenticate(req).catch((e) => { console.error('mcp auth failed', e.message); return null; });
+  if (!user) return res.status(401).json({ error: 'Unauthorized' });
   if (req.method !== 'POST') return res.status(405).setHeader('Allow', 'POST').end();
 
   const body = req.body;
   const batch = Array.isArray(body);
-  const replies = (await Promise.all((batch ? body : [body]).map(handleRpc))).filter(Boolean);
+  const replies = (await Promise.all((batch ? body : [body]).map((m) => handleRpc(m, user)))).filter(Boolean);
   if (!replies.length) return res.status(202).end();
   return res.status(200).json(batch ? replies : replies[0]);
 }

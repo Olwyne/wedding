@@ -1,6 +1,7 @@
 import { db } from '../firebase-init.js';
-import { doc, updateDoc } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
-import { canWrite } from './permissions.js';
+import { doc } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+import { updateDoc } from './audit.js?v=2';
+import { canWrite } from './permissions.js?v=2';
 import { loadTasks, openTaskPanel } from './tasks-shared.js?v=6';
 
 const FC_SRC = 'https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js';

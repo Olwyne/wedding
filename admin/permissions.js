@@ -2,11 +2,16 @@ import { db } from '../firebase-init.js';
 import { doc, getDoc } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
 
 let currentPermissions = {};
+let currentProfile = { name: '' };
+
+export function getProfile() { return currentProfile; }
 
 export async function loadPermissions(uid) {
   try {
     const snap = await getDoc(doc(db, 'admins', uid));
-    currentPermissions = snap.exists() ? (snap.data().permissions || {}) : {};
+    const data = snap.exists() ? snap.data() : {};
+    currentPermissions = data.permissions || {};
+    currentProfile = { name: [data.firstName, data.lastName].filter(Boolean).join(' ') };
   } catch (err) {
     console.error('loadPermissions failed', err);
     currentPermissions = {};

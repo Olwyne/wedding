@@ -1,6 +1,6 @@
 import { loadGuests, computeStats, renderStatsBar, COUPLE } from './guests.js?v=23';
 import { loadEvents } from './events.js?v=7';
-import { canRead } from './permissions.js';
+import { canRead } from './permissions.js?v=2';
 
 function escapeHtml(str) {
   if (typeof str !== 'string') return '';

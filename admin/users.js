@@ -2,9 +2,8 @@ import { confirmDialog } from './ui-confirm.js?v=1';
 import { actionMenu } from './ui-menu.js?v=1';
 import { showToast } from './ui-toast.js?v=1';
 import { db, auth } from '../firebase-init.js';
-import {
-  collection, getDocs, doc, getDoc, setDoc, updateDoc
-} from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+import { collection, getDocs, doc, getDoc } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+import { addDoc, setDoc, updateDoc, deleteDoc } from './audit.js?v=2';
 import {
   initializeApp, deleteApp
 } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
@@ -13,10 +12,11 @@ import {
   getAuth, createUserWithEmailAndPassword, signOut
 } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
 import { firebaseConfig } from '../firebase-config.js';
-import { SECTIONS } from './sections-registry.js?v=2';
-import { canWrite } from './permissions.js';
+import { SECTIONS } from './sections-registry.js?v=3';
+import { canWrite } from './permissions.js?v=2';
 
 const adminsCol = collection(db, 'admins');
+const rolesCol = collection(db, 'roles');
 const LEVEL_LABELS = { none: 'Aucun', read: 'Lecture', write: 'Modification' };
 
 function escapeHtml(str) {
@@ -70,21 +70,54 @@ export async function loadUsers() {
   return snap.docs.map(d => ({ id: d.id, ...d.data() }));
 }
 
+export async function loadRoles() {
+  const snap = await getDocs(rolesCol);
+  return snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+}
+
+const fmtDate = (iso) => iso ? new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—';
+
 function permSummary(permissions) {
   return SECTIONS
     .map(s => `${s.label}: ${LEVEL_LABELS[permissions?.[s.id] || 'none']}`)
     .join(' · ');
 }
 
-function renderUserRow(u, editable) {
+function renderUserRow(u, editable, rolesById) {
   return `
     <tr>
+      <td>${escapeHtml(u.lastName || '—')}</td>
+      <td>${escapeHtml(u.firstName || '—')}</td>
       <td>${escapeHtml(u.email)}</td>
-      <td>${escapeHtml(permSummary(u.permissions))}</td>
+      <td>${escapeHtml(rolesById.get(u.roleId)?.name || 'Personnalisé')}</td>
+      <td>${fmtDate(u.createdAt)}</td>
+      <td>${fmtDate(u.lastLoginAt)}</td>
       <td>${editable
         ? `${actionMenu([{ cls: 'btn-edit-user', label: 'Modifier', attrs: `data-id="${escapeHtml(u.id)}"` }, { cls: 'btn-resend-access', label: 'Renvoyer les accès', attrs: `data-id="${escapeHtml(u.id)}" data-email="${escapeHtml(u.email)}" ${u.id === auth.currentUser?.uid ? 'disabled title="Impossible pour soi-même"' : ''}` }])}`
         : ''}</td>
     </tr>`;
+}
+
+function renderRolesTable(roles, users, editable) {
+  return `
+    <h3 class="dashboard-subtitle" style="margin-top:28px">Rôles</h3>
+    ${editable ? '<p style="margin-bottom:12px"><button id="add-role-btn" class="btn-secondary">+ Ajouter un rôle</button></p>' : ''}
+    <div class="table-scroll"><table class="admin-table">
+      <thead><tr><th>Rôle</th><th>Utilisateurs</th><th>Accès en modification</th><th></th></tr></thead>
+      <tbody>
+        ${roles.length ? roles.map(r => `
+          <tr>
+            <td>${escapeHtml(r.name || '')}</td>
+            <td>${users.filter(u => u.roleId === r.id).length}</td>
+            <td>${escapeHtml(SECTIONS.filter(s => r.permissions?.[s.id] === 'write').map(s => s.label).join(', ') || '—')}</td>
+            <td>${editable ? actionMenu([
+              { cls: 'btn-edit-role', label: 'Modifier', attrs: `data-id="${escapeHtml(r.id)}"` },
+              { cls: 'btn-delete-role', label: 'Supprimer', danger: true, attrs: `data-id="${escapeHtml(r.id)}"` },
+            ]) : ''}</td>
+          </tr>`).join('')
+          : '<tr><td colspan="4" class="empty-cell"><strong>Aucun rôle.</strong><br>Un rôle regroupe des droits par section, à attribuer en un clic.</td></tr>'}
+      </tbody>
+    </table></div>`;
 }
 
 export async function renderUsersTab() {
@@ -96,30 +129,50 @@ export async function renderUsersTab() {
     ? '<button id="add-user-btn" class="btn-primary">+ Inviter un utilisateur</button>'
     : '';
 
-  let users;
+  let users, roles;
   try {
-    users = await loadUsers();
+    [users, roles] = await Promise.all([loadUsers(), loadRoles()]);
   } catch (err) {
     panel.innerHTML = `<p style="padding:20px;color:var(--danger)">Erreur : ${escapeHtml(err.message)}</p>`;
     return;
   }
 
+  const rolesById = new Map(roles.map(r => [r.id, r]));
+
   panel.innerHTML = `
     <div class="table-scroll"><table class="admin-table">
       <thead>
-        <tr><th>Email</th><th>Permissions</th><th></th></tr>
+        <tr><th>Nom</th><th>Prénom</th><th>Email</th><th>Rôle</th><th>Créé le</th><th>Dernière connexion</th><th></th></tr>
       </thead>
       <tbody>
         ${users.length
-          ? users.map(u => renderUserRow(u, editable)).join('')
-          : `<tr><td colspan="3" class="empty-cell"><strong>Aucun autre utilisateur.</strong>${editable ? '<br>« + Inviter un utilisateur » donne un accès limité par section.' : ''}</td></tr>`}
+          ? users.map(u => renderUserRow(u, editable, rolesById)).join('')
+          : `<tr><td colspan="7" class="empty-cell"><strong>Aucun autre utilisateur.</strong>${editable ? '<br>« + Inviter un utilisateur » donne un accès limité par section.' : ''}</td></tr>`}
       </tbody>
-    </table></div>`;
+    </table></div>
+    ${renderRolesTable(roles, users, editable)}`;
 
   if (editable) {
-    document.getElementById('add-user-btn').addEventListener('click', () => openUserPanel(null, users));
+    document.getElementById('add-user-btn').addEventListener('click', () => openUserPanel(null, users, roles));
     panel.querySelectorAll('.btn-edit-user').forEach(btn =>
-      btn.addEventListener('click', () => openUserPanel(btn.dataset.id, users))
+      btn.addEventListener('click', () => openUserPanel(btn.dataset.id, users, roles))
+    );
+    panel.querySelector('#add-role-btn').addEventListener('click', () => openRolePanel(null, roles, users));
+    panel.querySelectorAll('.btn-edit-role').forEach(btn =>
+      btn.addEventListener('click', () => openRolePanel(btn.dataset.id, roles, users))
+    );
+    panel.querySelectorAll('.btn-delete-role').forEach(btn =>
+      btn.addEventListener('click', async () => {
+        const role = roles.find(r => r.id === btn.dataset.id);
+        const used = users.filter(u => u.roleId === role.id).length;
+        if (used) {
+          showToast({ message: `Ce rôle est attribué à ${used} utilisateur(s) : changez leur rôle avant de le supprimer.`, tone: 'error' });
+          return;
+        }
+        if (!(await confirmDialog({ title: `Supprimer le rôle « ${role.name} » ?`, message: 'Cette action est définitive.', confirmLabel: 'Supprimer', danger: true }))) return;
+        try { await deleteDoc(doc(db, 'roles', role.id)); } catch (err) { showToast({ message: `Erreur : ${err.message}`, tone: 'error' }); }
+        renderUsersTab();
+      })
     );
     panel.querySelectorAll('.btn-resend-access').forEach(btn => {
       btn.addEventListener('click', async () => {
@@ -165,6 +218,70 @@ export async function renderUsersTab() {
   }
 }
 
+function wireBulkButtons(panelEl) {
+  panelEl.querySelectorAll('.perm-bulk-btn').forEach(btn =>
+    btn.addEventListener('click', () => {
+      panelEl.querySelectorAll('select[id^="perm-"]:not(:disabled)').forEach(sel => { sel.value = btn.dataset.level; });
+    })
+  );
+}
+
+function openRolePanel(id, roles, users) {
+  const role = id ? roles.find(r => r.id === id) : null;
+  const overlay = document.createElement('div');
+  overlay.className = 'panel-overlay';
+  const panelEl = document.createElement('div');
+  panelEl.className = 'panel';
+  panelEl.innerHTML = `
+    <div class="panel-header">
+      <h3>${role ? 'Modifier le rôle' : 'Nouveau rôle'}</h3>
+      <button class="btn-icon" id="panel-close" aria-label="Fermer">✕</button>
+    </div>
+    <div class="panel-body">
+      <label class="field" style="grid-column:1/-1"><span>Nom du rôle</span><input id="role-name" value="${escapeHtml(role?.name || '')}" required></label>
+      ${renderPermissionFields(role?.permissions, false)}
+      <p id="role-error" class="login-error" hidden></p>
+    </div>
+    <div class="panel-footer">
+      <button class="btn-primary" id="panel-save">${role ? 'Enregistrer' : 'Créer'}</button>
+      <button class="btn-secondary" id="panel-cancel">Annuler</button>
+    </div>`;
+
+  function close() { teardown(); overlay.remove(); panelEl.remove(); renderUsersTab(); }
+  const teardown = mountPanel(overlay, panelEl, close);
+  panelEl.querySelector('#panel-close').addEventListener('click', close);
+  panelEl.querySelector('#panel-cancel').addEventListener('click', close);
+  overlay.addEventListener('click', close);
+  wireBulkButtons(panelEl);
+
+  panelEl.querySelector('#panel-save').addEventListener('click', async () => {
+    const name = panelEl.querySelector('#role-name').value.trim();
+    const errorEl = panelEl.querySelector('#role-error');
+    if (!name) { errorEl.textContent = 'Donnez un nom au rôle.'; errorEl.hidden = false; return; }
+    const saveBtn = panelEl.querySelector('#panel-save');
+    saveBtn.disabled = true;
+    const permissions = {};
+    SECTIONS.forEach(s => { permissions[s.id] = panelEl.querySelector(`#perm-${s.id}`).value; });
+    try {
+      let roleId = id;
+      if (role) {
+        await updateDoc(doc(db, 'roles', id), { name, permissions });
+      } else {
+        roleId = (await addDoc(rolesCol, { name, permissions, createdAt: new Date().toISOString() })).id;
+      }
+      // Keep users' effective permissions (read by the Firestore rules) in sync with their role.
+      const members = users.filter(u => u.roleId === roleId && u.id !== auth.currentUser?.uid);
+      await Promise.all(members.map(u => updateDoc(doc(db, 'admins', u.id), { permissions })));
+      close();
+    } catch (err) {
+      console.error(err);
+      errorEl.textContent = `Erreur : ${err.message}`;
+      errorEl.hidden = false;
+      saveBtn.disabled = false;
+    }
+  });
+}
+
 function renderPermissionFields(permissions, lockUsersField) {
   const bulk = `
     <div class="perm-bulk">
@@ -199,7 +316,7 @@ async function createAuthAccount(email, password) {
   }
 }
 
-function openUserPanel(id, users) {
+function openUserPanel(id, users, roles) {
   const user = id ? users.find(u => u.id === id) : null;
   const isNew = !user;
   const generatedPassword = isNew ? generatePassword() : null;
@@ -216,6 +333,8 @@ function openUserPanel(id, users) {
       <button class="btn-icon" id="panel-close" aria-label="Fermer">✕</button>
     </div>
     <div class="panel-body">
+      <label class="field"><span>Prénom</span><input id="user-first" value="${escapeHtml(user?.firstName || '')}"></label>
+      <label class="field"><span>Nom</span><input id="user-last" value="${escapeHtml(user?.lastName || '')}"></label>
       ${isNew ? `
         <label class="field">
           <span>Email</span>
@@ -229,7 +348,16 @@ function openUserPanel(id, users) {
           </div>
         </div>` : `
         <div class="field"><span>Email</span><div>${escapeHtml(user.email)}</div></div>`}
-      ${renderPermissionFields(user?.permissions, lockUsersField)}
+      <label class="field">
+        <span>Rôle</span>
+        <select id="user-role" ${lockUsersField ? 'disabled' : ''}>
+          <option value="">Personnalisé</option>
+          ${roles.map(r => `<option value="${escapeHtml(r.id)}" ${user?.roleId === r.id ? 'selected' : ''}>${escapeHtml(r.name || '')}</option>`).join('')}
+        </select>
+      </label>
+      <div class="perm-area" id="perm-area" ${user?.roleId && roles.some(r => r.id === user.roleId) ? 'hidden' : ''}>
+        ${renderPermissionFields(user?.permissions, lockUsersField)}
+      </div>
       <p id="user-error" class="login-error" hidden></p>
     </div>
     <div class="panel-footer">
@@ -252,21 +380,27 @@ function openUserPanel(id, users) {
     });
   }
 
-  panelEl.querySelectorAll('.perm-bulk-btn').forEach(btn =>
-    btn.addEventListener('click', () => {
-      panelEl.querySelectorAll('select[id^="perm-"]:not(:disabled)').forEach(sel => { sel.value = btn.dataset.level; });
-    })
-  );
+  wireBulkButtons(panelEl);
+  panelEl.querySelector('#user-role').addEventListener('change', e => {
+    panelEl.querySelector('#perm-area').hidden = !!e.target.value;
+  });
 
   panelEl.querySelector('#panel-save').addEventListener('click', async () => {
     const saveBtn = panelEl.querySelector('#panel-save');
     saveBtn.disabled = true;
     saveBtn.textContent = isNew ? 'Création…' : 'Enregistrement…';
 
+    const roleId = panelEl.querySelector('#user-role').value || null;
+    const role = roles.find(r => r.id === roleId);
     const permissions = {};
     SECTIONS.forEach(s => {
-      permissions[s.id] = panelEl.querySelector(`#perm-${s.id}`).value;
+      permissions[s.id] = role ? (role.permissions?.[s.id] || 'none') : panelEl.querySelector(`#perm-${s.id}`).value;
     });
+    const profile = {
+      firstName: panelEl.querySelector('#user-first').value.trim(),
+      lastName: panelEl.querySelector('#user-last').value.trim(),
+      roleId,
+    };
 
     const errorEl = panelEl.querySelector('#user-error');
     errorEl.hidden = true;
@@ -282,6 +416,7 @@ function openUserPanel(id, users) {
         await Promise.all([
           setDoc(doc(db, 'admins', uid), {
             email,
+            ...profile,
             permissions,
             previewToken,
             createdAt: new Date().toISOString(),
@@ -304,7 +439,7 @@ function openUserPanel(id, users) {
           }),
         }).catch(err => console.warn('Account email failed:', err));
       } else {
-        await updateDoc(doc(db, 'admins', id), { permissions });
+        await updateDoc(doc(db, 'admins', id), { ...profile, permissions });
       }
       close();
     } catch (err) {

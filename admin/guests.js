@@ -1,11 +1,10 @@
 import { confirmDialog } from './ui-confirm.js?v=1';
 import { showToast } from './ui-toast.js?v=1';
 import { db } from '../firebase-init.js';
-import {
-  collection, getDocs, doc, setDoc, updateDoc, deleteDoc
-} from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+import { collection, getDocs, doc } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+import { setDoc, updateDoc, deleteDoc } from './audit.js?v=2';
 import { loadEvents } from './events.js?v=7';
-import { canWrite } from './permissions.js';
+import { canWrite } from './permissions.js?v=2';
 import { loadChildrenAllowed } from './settings.js?v=2';
 import { sendEmailWithConfirm } from './email.js?v=2';
 import { mountPanel } from './ui-panel.js';

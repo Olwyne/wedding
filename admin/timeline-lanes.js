@@ -1,10 +1,8 @@
 import { confirmDialog } from './ui-confirm.js?v=1';
 import { db } from '../firebase-init.js';
 import { mountPanel } from './ui-panel.js';
-import {
-  collection, getDocs, doc, addDoc, updateDoc, writeBatch,
-  query, orderBy
-} from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+import { collection, getDocs, doc, writeBatch, query, orderBy } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+import { addDoc, updateDoc } from './audit.js?v=2';
 
 const lanesCol = collection(db, 'timelineLanes');
 const runOfShowCol = collection(db, 'runOfShow');

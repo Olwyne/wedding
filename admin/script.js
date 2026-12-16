@@ -1,4 +1,4 @@
-import { initAuth } from './auth.js?v=1';
+import { initAuth } from './auth.js?v=2';
 import { renderDashboardTab } from './dashboard.js?v=11';
 import { renderBlocksTab } from './blocks.js?v=15';
 import { renderGuestsTab } from './guests.js?v=23';
@@ -9,11 +9,12 @@ import { renderEventsTab } from './events.js?v=9';
 import { renderDayOfTab } from './dayof.js?v=13';
 import { renderTodoTab } from './todo.js?v=12';
 import { renderCalendarTab } from './calendar.js?v=4';
-import { renderUsersTab } from './users.js?v=8';
-import { renderSettingsTab } from './settings.js?v=3';
+import { renderUsersTab } from './users.js?v=9';
+import { renderSettingsTab } from './settings.js?v=4';
+import { renderHistoryTab } from './history.js?v=1';
 import { renderWitnessesTab } from './witnesses.js?v=6';
-import { canRead } from './permissions.js';
-import { SECTIONS as PERM_SECTIONS } from './sections-registry.js?v=2';
+import { canRead } from './permissions.js?v=2';
+import { SECTIONS as PERM_SECTIONS } from './sections-registry.js?v=3';
 
 const RENDER_BY_ID = {
   blocks: renderBlocksTab,
@@ -28,6 +29,7 @@ const RENDER_BY_ID = {
   calendar: renderCalendarTab,
   users: renderUsersTab,
   settings: renderSettingsTab,
+  history: renderHistoryTab,
 };
 
 const NAV_SECTIONS = {
@@ -37,7 +39,7 @@ PERM_SECTIONS.forEach(s => {
   NAV_SECTIONS[s.id] = { title: s.label, render: RENDER_BY_ID[s.id] };
 });
 
-const SLUG_BY_SECTION = { dashboard: 'dashboard', blocks: 'content', vendors: 'vendors', budget: 'budget', guests: 'guest', tables: 'tables', witnesses: 'witnesses', events: 'events', dayof: 'dayof', todo: 'todo', calendar: 'calendar', users: 'users', settings: 'settings' };
+const SLUG_BY_SECTION = { dashboard: 'dashboard', blocks: 'content', vendors: 'vendors', budget: 'budget', guests: 'guest', tables: 'tables', witnesses: 'witnesses', events: 'events', dayof: 'dayof', todo: 'todo', calendar: 'calendar', users: 'users', history: 'history', settings: 'settings' };
 const SECTION_BY_SLUG = Object.fromEntries(Object.entries(SLUG_BY_SECTION).map(([section, slug]) => [slug, section]));
 
 function sectionFromPath() {
