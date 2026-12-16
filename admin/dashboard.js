@@ -1,4 +1,4 @@
-import { loadGuests, computeStats, renderStatsBar } from './guests.js?v=13';
+import { loadGuests, computeStats, renderStatsBar, COUPLE } from './guests.js?v=20';
 import { loadEvents } from './events.js?v=7';
 import { canRead } from './permissions.js';
 
@@ -12,15 +12,16 @@ function escapeHtml(str) {
 function computeEventStats(guests, events) {
   return events
     .map(ev => {
-      let invited = 0, confirmed = 0;
+      let invited = 0, confirmedAdults = COUPLE, confirmedChildren = 0;
       guests.forEach(g => {
         if (!(g.assignedEvents || []).includes(ev.id)) return;
         invited += (g.maxAdults ?? 1) + (g.maxChildren ?? 0);
         if (g.rsvp?.status === 'confirmed' && g.rsvp.confirmedEvents && g.rsvp.confirmedEvents[ev.id]) {
-          confirmed += (g.rsvp.adults ?? 0) + (g.rsvp.children ?? 0);
+          confirmedAdults += g.rsvp.adults ?? 0;
+          confirmedChildren += g.rsvp.children ?? 0;
         }
       });
-      return { title: ev.title_fr, order: ev.order ?? 0, invited, confirmed };
+      return { title: ev.title_fr, order: ev.order ?? 0, invited, confirmedAdults, confirmedChildren };
     })
     .sort((a, b) => a.order - b.order);
 }
@@ -38,7 +39,7 @@ function renderEventStats(eventStats) {
           <tr>
             <td>${escapeHtml(e.title)}</td>
             <td>${e.invited}</td>
-            <td>${e.confirmed}</td>
+            <td>${e.confirmedAdults + e.confirmedChildren} <span class="stat-detail">(${e.confirmedAdults} adulte${e.confirmedAdults > 1 ? 's' : ''} + ${e.confirmedChildren} enfant${e.confirmedChildren > 1 ? 's' : ''})</span></td>
           </tr>`).join('')}
       </tbody>
     </table>`;

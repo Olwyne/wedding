@@ -249,7 +249,7 @@ export function computeStats(guests) {
   });
 
   // +2 for the couple (mariés)
-  totals.confirmed.adults += 2;
+  totals.confirmed.adults += COUPLE;
 
   const adults = totals.confirmed.adults + totals.pending.adults + totals.declined.adults;
   const children = totals.confirmed.children + totals.pending.children + totals.declined.children;
@@ -261,8 +261,14 @@ export function computeStats(guests) {
   return { total, confirmed, pending, declined, adults, children, totals, bySide };
 }
 
-function statSub(t) {
-  return `<div class="stat-sub"><span>${t.adults} adulte${t.adults > 1 ? 's' : ''}</span><span>${t.children} enfant${t.children > 1 ? 's' : ''}</span></div>`;
+export const COUPLE = 2;
+
+// "22 (20 + 2)": confirmed guests plus the couple.
+export const withCouple = (n) => `${n + COUPLE} <span class="stat-detail">(${n} + ${COUPLE})</span>`;
+
+function statSub(t, couple = 0) {
+  const detail = couple ? ` (${t.adults - couple} + ${couple} mariés)` : '';
+  return `<div class="stat-sub"><span>${t.adults} adulte${t.adults > 1 ? 's' : ''}${detail}</span><span>${t.children} enfant${t.children > 1 ? 's' : ''}</span></div>`;
 }
 
 export function renderStatsBar(stats) {
@@ -274,9 +280,9 @@ export function renderStatsBar(stats) {
         ${statSub({ adults: stats.adults, children: stats.children })}
       </div>
       <div class="stat-card stat-confirmed">
-        <div class="stat-value">${stats.confirmed}</div>
+        <div class="stat-value">${withCouple(stats.confirmed - COUPLE)}</div>
         <div class="stat-label">Confirmés</div>
-        ${statSub(stats.totals.confirmed)}
+        ${statSub(stats.totals.confirmed, COUPLE)}
       </div>
       <div class="stat-card stat-pending">
         <div class="stat-value">${stats.pending}</div>
@@ -293,7 +299,7 @@ export function renderStatsBar(stats) {
       ${['marie', 'mariee', 'deux'].map(side => `
         <div class="stats-side-card">
           <h4>${SIDE_LABELS[side]}</h4>
-          <div class="stats-side-row"><span>Confirmés</span><span>${stats.bySide[side].confirmed}</span></div>
+          <div class="stats-side-row"><span>Confirmés</span><span>${side === 'deux' ? withCouple(stats.bySide[side].confirmed) : stats.bySide[side].confirmed}</span></div>
           <div class="stats-side-row"><span>En attente</span><span>${stats.bySide[side].pending}</span></div>
           <div class="stats-side-row"><span>Refusés</span><span>${stats.bySide[side].declined}</span></div>
         </div>`).join('')}
