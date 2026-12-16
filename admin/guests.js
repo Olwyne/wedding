@@ -170,7 +170,6 @@ function renderActionsCell(g, editable) {
     : [];
   const items = editable
     ? [
-        { action: 'view-rsvp', label: 'Réponse' },
         ...emailActions,
         { action: 'edit-guest', label: 'Modifier' },
         { action: 'delete-guest', label: 'Supprimer', danger: true },
@@ -393,9 +392,9 @@ export async function renderGuestsTab() {
       const guestId = btn.dataset.id;
       btn.closest('.action-menu').hidden = true;
       if (action === 'view-rsvp') {
-        openRsvpPanel(guests.find(g => g.id === guestId), eventById);
+        openGuestPanel(guestId, guests, events, childrenAllowed, eventById, 'rsvp');
       } else if (action === 'edit-guest') {
-        openGuestPanel(guestId, guests, events, childrenAllowed);
+        openGuestPanel(guestId, guests, events, childrenAllowed, eventById, 'info');
       } else if (action === 'delete-guest') {
         const g = guests.find(g => g.id === guestId);
         const ok = await confirmDialog({
@@ -474,7 +473,7 @@ export async function renderGuestsTab() {
   });
 }
 
-async function openRsvpPanel(guest, eventById) {
+function rsvpFieldsHtml(guest, eventById) {
   const rsvp = guest?.rsvp || {};
 
   function nameListHtml(id, names) {
@@ -494,17 +493,7 @@ async function openRsvpPanel(guest, eventById) {
       ${escapeHtml(eventById[id]?.title_fr || id)}
     </label>`;
   }).join('');
-
-  const overlay = document.createElement('div');
-  overlay.className = 'panel-overlay';
-  const panelEl = document.createElement('div');
-  panelEl.className = 'panel';
-  panelEl.innerHTML = `
-    <div class="panel-header">
-      <h3>Réponse de ${escapeHtml(guest?.name || '')}</h3>
-      <button class="btn-icon" id="panel-close" aria-label="Fermer">✕</button>
-    </div>
-    <div class="panel-body">
+  return `
       <label class="field">
         <span>Statut</span>
         <select id="rsvp-status">
@@ -557,45 +546,10 @@ async function openRsvpPanel(guest, eventById) {
         <span>Répondu le</span>
         <div>${rsvp.respondedAt ? new Date(rsvp.respondedAt).toLocaleString('fr-FR') : '—'}</div>
       </div>
-      <p id="panel-error" class="login-error" hidden></p>
-    </div>
-    <div class="panel-footer">
-      <button class="btn-primary" id="panel-save">Enregistrer</button>
-      <button class="btn-secondary" id="panel-cancel">Annuler</button>
-    </div>`;
+  `;
+}
 
-  function isSaving() { return panelEl.querySelector('#panel-save').disabled; }
-  function close() { teardown(); overlay.remove(); panelEl.remove(); }
-  const teardown = mountPanel(overlay, panelEl, close);
-  panelEl.querySelector('#panel-close').addEventListener('click', () => { if (!isSaving()) close(); });
-  panelEl.querySelector('#panel-cancel').addEventListener('click', () => { if (!isSaving()) close(); });
-  overlay.addEventListener('click', () => { if (!isSaving()) close(); });
-
-  function bindNameLists() {
-    panelEl.querySelectorAll('.name-list-remove').forEach(btn => {
-      btn.onclick = () => btn.closest('.expected-guest-row').remove();
-    });
-    panelEl.querySelectorAll('.name-list-add').forEach(btn => {
-      btn.onclick = () => {
-        const listEl = panelEl.querySelector(`#${btn.dataset.list}-list`);
-        const idx = listEl.children.length;
-        listEl.insertAdjacentHTML('beforeend', `
-          <div class="expected-guest-row" data-idx="${idx}">
-            <input type="text" class="name-list-input" value="" placeholder="Nom">
-            <button type="button" class="btn-icon name-list-remove" aria-label="Retirer">✕</button>
-          </div>`);
-        bindNameLists();
-      };
-    });
-  }
-  bindNameLists();
-
-  panelEl.querySelector('#panel-save').addEventListener('click', async () => {
-    const saveBtn = panelEl.querySelector('#panel-save');
-    const errEl = panelEl.querySelector('#panel-error');
-    saveBtn.disabled = true;
-    errEl.hidden = true;
-
+function collectRsvp(panelEl, rsvp) {
     const confirmedEvents = {};
     panelEl.querySelectorAll('.event-cb').forEach(cb => {
       confirmedEvents[cb.dataset.eventId] = cb.checked;
@@ -609,7 +563,7 @@ async function openRsvpPanel(guest, eventById) {
       panelEl.querySelectorAll('#child-names-list .name-list-input')
     ).map(i => i.value.trim()).filter(Boolean);
 
-    const newRsvp = {
+    return {
       ...rsvp,
       status:           panelEl.querySelector('#rsvp-status').value,
       name:             panelEl.querySelector('#rsvp-name').value.trim(),
@@ -623,16 +577,23 @@ async function openRsvpPanel(guest, eventById) {
       diet:             panelEl.querySelector('#rsvp-diet').value.trim(),
       message:          panelEl.querySelector('#rsvp-message').value.trim(),
     };
+}
 
-    try {
-      await updateDoc(doc(db, 'guests', guest.id), { rsvp: newRsvp });
-      close();
-      renderGuestsTab();
-    } catch (e) {
-      errEl.textContent = e.message || 'Erreur lors de l\'enregistrement.';
-      errEl.hidden = false;
-      saveBtn.disabled = false;
-    }
+function bindNameLists(panelEl) {
+  panelEl.querySelectorAll('.name-list-remove').forEach(btn => {
+    btn.onclick = () => btn.closest('.expected-guest-row').remove();
+  });
+  panelEl.querySelectorAll('.name-list-add').forEach(btn => {
+    btn.onclick = () => {
+      const listEl = panelEl.querySelector(`#${btn.dataset.list}-list`);
+      const idx = listEl.children.length;
+      listEl.insertAdjacentHTML('beforeend', `
+        <div class="expected-guest-row" data-idx="${idx}">
+          <input type="text" class="name-list-input" value="" placeholder="Nom">
+          <button type="button" class="btn-icon name-list-remove" aria-label="Retirer">✕</button>
+        </div>`);
+      bindNameLists(panelEl);
+    };
   });
 }
 
@@ -648,7 +609,7 @@ function renderExpectedGuestRow(p, idx, childrenAllowed) {
     </div>`;
 }
 
-function openGuestPanel(id, guests, events, childrenAllowed) {
+function openGuestPanel(id, guests, events, childrenAllowed, eventById = {}, startTab = 'info') {
   const guest = id ? guests.find(g => g.id === id) : null;
   const isNew = !guest;
 
@@ -667,7 +628,11 @@ function openGuestPanel(id, guests, events, childrenAllowed) {
       <h3>${isNew ? 'Nouvel invité' : 'Modifier l\'invité'}</h3>
       <button class="btn-icon" id="panel-close" aria-label="Fermer">✕</button>
     </div>
-    <div class="panel-body">
+    ${isNew ? '' : `<div class="subtab-nav" role="group" aria-label="Sections" style="margin:12px 24px 0;align-self:flex-start">
+      <button type="button" class="subtab-btn" data-tab="info">Invité</button>
+      <button type="button" class="subtab-btn" data-tab="rsvp">Réponse</button>
+    </div>`}
+    <div class="panel-body" id="tab-info">
       <label class="field">
         <span>Nom</span>
         <input id="guest-name" value="${escapeHtml(guest?.name || '')}" required>
@@ -713,6 +678,10 @@ function openGuestPanel(id, guests, events, childrenAllowed) {
       </div>
       <div id="invite-result" hidden></div>
     </div>
+    ${isNew ? '' : `<div class="panel-body" id="tab-rsvp" style="display:none">
+      ${rsvpFieldsHtml(guest, eventById)}
+      <p id="panel-error" class="login-error" hidden></p>
+    </div>`}
     <div class="panel-footer">
       <button class="btn-primary" id="panel-save">${isNew ? 'Créer' : 'Enregistrer'}</button>
       <button class="btn-secondary" id="panel-cancel">Annuler</button>
@@ -769,6 +738,42 @@ function openGuestPanel(id, guests, events, childrenAllowed) {
   }
   refreshExpectedGuestList();
 
+  if (!isNew) {
+    bindNameLists(panelEl);
+    // La réponse de l'invité complète les infos encore vides : email et noms des personnes attendues.
+    const syncInfoFromRsvp = () => {
+      const emailEl = panelEl.querySelector('#guest-email');
+      const rsvpEmail = panelEl.querySelector('#rsvp-email').value.trim();
+      if (!emailEl.value.trim() && rsvpEmail) emailEl.value = rsvpEmail;
+      const names = sel => Array.from(panelEl.querySelectorAll(`${sel} .name-list-input`)).map(i => i.value.trim()).filter(Boolean);
+      let changed = false;
+      for (const [type, list] of [['adult', names('#extra-adults-list')], ['child', names('#child-names-list')]]) {
+        const taken = new Set(expectedGuests.filter(p => p.type === type && p.name).map(p => p.name.toLowerCase()));
+        const free = list.filter(n => !taken.has(n.toLowerCase()));
+        expectedGuests.filter(p => p.type === type && !p.name).forEach(p => {
+          const n = free.shift();
+          if (n) { p.name = n; changed = true; }
+        });
+      }
+      if (changed) refreshExpectedGuestList();
+    };
+    const rsvpTab = panelEl.querySelector('#tab-rsvp');
+    rsvpTab.addEventListener('input', syncInfoFromRsvp);
+    rsvpTab.addEventListener('click', syncInfoFromRsvp);
+    syncInfoFromRsvp();
+
+    const showTab = (tab) => {
+      panelEl.querySelectorAll('.subtab-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.tab === tab);
+        b.setAttribute('aria-pressed', String(b.dataset.tab === tab));
+      });
+      panelEl.querySelector('#tab-info').style.display = tab === 'info' ? '' : 'none';
+      rsvpTab.style.display = tab === 'rsvp' ? '' : 'none';
+    };
+    panelEl.querySelectorAll('.subtab-btn').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+    showTab(startTab);
+  }
+
   panelEl.querySelector('#eg-add').addEventListener('click', () => {
     expectedGuests.push({ name: '', type: 'adult' });
     refreshExpectedGuestList();
@@ -805,7 +810,19 @@ function openGuestPanel(id, guests, events, childrenAllowed) {
     if (maxAdults < 1) { saveBtn.disabled = false; saveBtn.textContent = isNew ? 'Créer' : 'Enregistrer'; return; }
 
     if (id) {
-      await updateDoc(doc(db, 'guests', id), { name, email, side, lang, assignedEvents, expectedGuests, maxAdults, maxChildren });
+      try {
+        await updateDoc(doc(db, 'guests', id), {
+          name, email, side, lang, assignedEvents, expectedGuests, maxAdults, maxChildren,
+          rsvp: collectRsvp(panelEl, guest.rsvp || {}),
+        });
+      } catch (e) {
+        const errEl = panelEl.querySelector('#panel-error');
+        errEl.textContent = e.message || 'Erreur lors de l\'enregistrement.';
+        errEl.hidden = false;
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Enregistrer';
+        return;
+      }
       close();
     } else {
       const token = generateToken();
