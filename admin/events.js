@@ -1,4 +1,5 @@
 import { confirmDialog } from './ui-confirm.js?v=1';
+import { actionMenu } from './ui-menu.js?v=1';
 import { db } from '../firebase-init.js';
 import {
   collection, getDocs, doc, addDoc, updateDoc, deleteDoc,
@@ -53,10 +54,7 @@ export async function renderEventsTab() {
             <td>${escapeHtml(ev.time_fr)}</td>
             <td>${escapeHtml(ev.place_fr)}</td>
             <td>${editable
-              ? `<div class="table-actions">
-                   <button class="btn-secondary btn-edit-event" data-id="${ev.id}">Modifier</button>
-                   <button class="btn-danger btn-delete-event" data-id="${ev.id}">Supprimer</button>
-                 </div>`
+              ? `${actionMenu([{ cls: 'btn-edit-event', label: 'Modifier', attrs: `data-id="${ev.id}"` }, { cls: 'btn-delete-event', label: 'Supprimer', danger: true, attrs: `data-id="${ev.id}"` }])}`
               : ''}</td>
           </tr>`).join('')}
       </tbody>

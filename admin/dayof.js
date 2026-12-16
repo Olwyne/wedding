@@ -1,4 +1,5 @@
 import { confirmDialog } from './ui-confirm.js?v=1';
+import { actionMenu } from './ui-menu.js?v=1';
 import { showToast } from './ui-toast.js?v=1';
 import { db } from '../firebase-init.js';
 import {
@@ -26,6 +27,7 @@ async function loadRunOfShow() {
   const snap = await getDocs(query(dayOfCol, orderBy('time')));
   return snap.docs.map(d => ({ id: d.id, ...d.data() }));
 }
+
 
 export async function renderDayOfTab() {
   const panel = document.getElementById('tab-dayof');
@@ -91,10 +93,7 @@ export async function renderDayOfTab() {
             <td>${escapeHtml(item.notes || '—')}</td>
             <td class="no-print"><input type="checkbox" class="dayof-quick-done" data-id="${item.id}" ${item.done ? 'checked' : ''} ${editable ? '' : 'disabled'}></td>
             <td class="no-print">${editable
-              ? `<div class="table-actions">
-                   <button class="btn-secondary btn-edit-dayof" data-id="${item.id}">Modifier</button>
-                   <button class="btn-danger btn-delete-dayof" data-id="${item.id}">Supprimer</button>
-                 </div>`
+              ? `${actionMenu([{ cls: 'btn-edit-dayof', label: 'Modifier', attrs: `data-id="${item.id}"` }, { cls: 'btn-delete-dayof', label: 'Supprimer', danger: true, attrs: `data-id="${item.id}"` }])}`
               : ''}</td>
           </tr>`).join('')
           : `<tr><td colspan="9" class="empty-cell"><strong>Aucune ligne au déroulé.</strong>${editable ? '<br>« + Ajouter une ligne » place le premier moment de la journée.' : ''}</td></tr>`}

@@ -1,4 +1,5 @@
 import { confirmDialog } from './ui-confirm.js?v=1';
+import { actionMenu } from './ui-menu.js?v=1';
 import { showToast } from './ui-toast.js?v=1';
 import { db } from '../firebase-init.js';
 import {
@@ -114,10 +115,7 @@ function renderVendorRow(v, editable) {
         : (editable ? `<button type="button" class="btn-secondary btn-mark-preferred" data-id="${escapeHtml(v.id)}">Marquer préféré</button>` : ''))
     : '';
   const actionsCell = editable
-    ? `<div class="table-actions">
-         <button class="btn-secondary btn-edit-vendor" data-id="${escapeHtml(v.id)}">Modifier</button>
-         <button class="btn-danger btn-delete-vendor" data-id="${escapeHtml(v.id)}">Supprimer</button>
-       </div>`
+    ? `${actionMenu([{ cls: 'btn-edit-vendor', label: 'Modifier', attrs: `data-id="${escapeHtml(v.id)}"` }, { cls: 'btn-delete-vendor', label: 'Supprimer', danger: true, attrs: `data-id="${escapeHtml(v.id)}"` }])}`
     : '';
   return `
     <tr>

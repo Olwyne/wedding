@@ -1,4 +1,5 @@
 import { confirmDialog } from './ui-confirm.js?v=1';
+import { actionMenu } from './ui-menu.js?v=1';
 import { db } from '../firebase-init.js';
 import { collection, doc, addDoc, updateDoc, deleteDoc } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
 import { canWrite } from './permissions.js';
@@ -13,7 +14,11 @@ let currentView = 'date';
 let currentFilter = 'todo';
 let showHidden = false;
 
-const hideBtn = (t) => `<button class="btn-secondary btn-hide-task" data-id="${t.id}" data-hide="${t.hidden ? '0' : '1'}">${t.hidden ? 'Réafficher' : 'Masquer'}</button>`;
+const taskMenu = (t) => actionMenu([
+  { cls: 'btn-edit-task', label: 'Modifier', attrs: `data-id="${t.id}"` },
+  { cls: 'btn-hide-task', label: t.hidden ? 'Réafficher' : 'Masquer', attrs: `data-id="${t.id}" data-hide="${t.hidden ? '0' : '1'}"` },
+  { cls: 'btn-delete-task', label: 'Supprimer', danger: true, attrs: `data-id="${t.id}"` },
+]);
 
 const STATUS_BADGE = { todo: 'badge-status-todo', in_progress: 'badge-status-progress', done: 'badge-status-done' };
 
@@ -98,11 +103,7 @@ function renderFreeView(tasks, guestsById, vendorsById, adminsById, editable) {
             <td>${escapeHtml(linkedLabel(t))}</td>
             <td>${escapeHtml(assignedLabel(t))}</td>
             <td>${editable
-              ? `<div class="table-actions">
-                   <button class="btn-secondary btn-edit-task" data-id="${t.id}">Modifier</button>
-                   ${hideBtn(t)}
-                   <button class="btn-danger btn-delete-task" data-id="${t.id}">Supprimer</button>
-                 </div>`
+              ? `${taskMenu(t)}`
               : ''}</td>
           </tr>`).join('')
           : `<tr><td colspan="7" class="empty-cell"><strong>Aucune tâche.</strong>${editable ? '<br>« + Ajouter une tâche » crée la première ; elle apparaîtra aussi au calendrier si elle a une échéance.' : ''}</td></tr>`}
@@ -115,11 +116,7 @@ function renderKanbanView(tasks, editable) {
     <div class="kanban-card" draggable="${editable}" data-id="${t.id}" ${t.hidden ? 'style="opacity:.5"' : ''}>
       <div class="kanban-card-title">${escapeHtml(t.title)}</div>
       ${t.dueDate ? `<div class="kanban-card-meta">${escapeHtml(t.dueDate)}</div>` : ''}
-      ${editable ? `<div class="table-actions">
-        <button class="btn-secondary btn-edit-task" data-id="${t.id}">Modifier</button>
-        ${hideBtn(t)}
-        <button class="btn-danger btn-delete-task" data-id="${t.id}">Supprimer</button>
-      </div>` : ''}
+      ${editable ? `${taskMenu(t)}` : ''}
     </div>`;
   return `<div class="kanban">${Object.entries(STATUS_LABELS).map(([status, label]) => {
     const items = tasks.filter(t => t.status === status);
@@ -142,11 +139,7 @@ function renderChecklistView(tasks, editable) {
               <input type="checkbox" class="task-quick-done" data-id="${t.id}" ${t.status === 'done' ? 'checked' : ''} ${editable ? '' : 'disabled'}>
               <span class="checklist-item-title ${t.status === 'done' ? 'checklist-item-done' : ''}">${escapeHtml(t.title)}</span>
               ${editable
-                ? `<div class="table-actions">
-                     <button class="btn-secondary btn-edit-task" data-id="${t.id}">Modifier</button>
-                   ${hideBtn(t)}
-                     <button class="btn-danger btn-delete-task" data-id="${t.id}">Supprimer</button>
-                   </div>`
+                ? `${taskMenu(t)}`
                 : ''}
             </div>`;
 
@@ -180,6 +173,7 @@ function renderChecklistView(tasks, editable) {
 
 function attachSharedHandlers(panel, tasks, editable, rerender) {
   if (!editable) return;
+
 
   panel.querySelectorAll('.btn-edit-task').forEach(btn =>
     btn.addEventListener('click', () => openTaskPanel(btn.dataset.id, tasks, { onSaved: rerender }))

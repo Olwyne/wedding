@@ -1,4 +1,5 @@
 import { confirmDialog } from './ui-confirm.js?v=1';
+import { actionMenu } from './ui-menu.js?v=1';
 import { showToast } from './ui-toast.js?v=1';
 import { db, auth } from '../firebase-init.js';
 import {
@@ -81,10 +82,7 @@ function renderUserRow(u, editable) {
       <td>${escapeHtml(u.email)}</td>
       <td>${escapeHtml(permSummary(u.permissions))}</td>
       <td>${editable
-        ? `<div class="table-actions">
-            <button class="btn-secondary btn-edit-user" data-id="${escapeHtml(u.id)}">Modifier</button>
-            <button class="btn-secondary btn-resend-access" data-id="${escapeHtml(u.id)}" data-email="${escapeHtml(u.email)}" ${u.id === auth.currentUser?.uid ? 'disabled title="Impossible pour soi-même"' : ''}>Renvoyer les accès</button>
-           </div>`
+        ? `${actionMenu([{ cls: 'btn-edit-user', label: 'Modifier', attrs: `data-id="${escapeHtml(u.id)}"` }, { cls: 'btn-resend-access', label: 'Renvoyer les accès', attrs: `data-id="${escapeHtml(u.id)}" data-email="${escapeHtml(u.email)}" ${u.id === auth.currentUser?.uid ? 'disabled title="Impossible pour soi-même"' : ''}` }])}`
         : ''}</td>
     </tr>`;
 }

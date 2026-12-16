@@ -1,4 +1,5 @@
 import { confirmDialog } from './ui-confirm.js?v=1';
+import { actionMenu } from './ui-menu.js?v=1';
 import { db } from '../firebase-init.js';
 import {
   collection, getDocs, doc, addDoc, updateDoc, deleteDoc,
@@ -166,10 +167,7 @@ function renderBlockRow(block, idx, total, editable) {
        </label>`
     : `<span class="badge ${block.visible ? 'badge-confirmed' : 'badge-declined'}">${block.visible ? 'Oui' : 'Non'}</span>`;
   const actionsCell = editable
-    ? `<div class="table-actions">
-         <button class="btn-secondary btn-edit" data-id="${block.id}">Modifier</button>
-         <button class="btn-danger btn-delete" data-id="${block.id}">Supprimer</button>
-       </div>`
+    ? `${actionMenu([{ cls: 'btn-edit', label: 'Modifier', attrs: `data-id="${block.id}"` }, { cls: 'btn-delete', label: 'Supprimer', danger: true, attrs: `data-id="${block.id}"` }])}`
     : '';
   return `
     <tr>
