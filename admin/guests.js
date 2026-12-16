@@ -1,3 +1,4 @@
+import './ui-menu.js?v=2';
 import { confirmDialog } from './ui-confirm.js?v=1';
 import { showToast } from './ui-toast.js?v=1';
 import { db } from '../firebase-init.js';
@@ -153,7 +154,6 @@ let menuCloseListenerAttached = false;
 function ensureMenuCloseListener() {
   if (menuCloseListenerAttached) return;
   document.addEventListener('click', () => {
-    document.querySelectorAll('.action-menu:not([hidden])').forEach(m => { m.hidden = true; });
     document.querySelectorAll('.filter-dropdown.is-open').forEach(dd => {
       dd.querySelector('.filter-dropdown-panel').hidden = true;
       dd.classList.remove('is-open');
@@ -387,15 +387,6 @@ export async function renderGuestsTab() {
   });
 
   ensureMenuCloseListener();
-  panel.querySelectorAll('.action-menu-btn').forEach(btn => {
-    btn.addEventListener('click', e => {
-      e.stopPropagation();
-      const menu = btn.nextElementSibling;
-      const wasOpen = !menu.hidden;
-      document.querySelectorAll('.action-menu').forEach(m => { m.hidden = true; });
-      menu.hidden = wasOpen;
-    });
-  });
   panel.querySelectorAll('.action-menu-item').forEach(btn => {
     btn.addEventListener('click', async () => {
       const action = btn.dataset.action;

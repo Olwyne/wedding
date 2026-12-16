@@ -12,10 +12,27 @@ export function actionMenu(items) {
     </div>`;
 }
 
+function closeAll() {
+  document.querySelectorAll('.action-menu').forEach(m => { m.hidden = true; });
+}
+
+// Fixed positioning so the menu is never clipped by a scrolling table wrapper.
+function place(menu, btn) {
+  const r = btn.getBoundingClientRect();
+  menu.style.position = 'fixed';
+  menu.style.right = 'auto';
+  const h = menu.offsetHeight;
+  const top = r.bottom + 6 + h > window.innerHeight ? Math.max(8, r.top - h - 6) : r.bottom + 6;
+  menu.style.top = `${top}px`;
+  menu.style.left = `${Math.max(8, r.right - menu.offsetWidth)}px`;
+}
+
 document.addEventListener('click', e => {
   const btn = e.target.closest('.action-menu-btn');
   const menu = btn?.nextElementSibling;
   const wasOpen = menu && !menu.hidden;
-  document.querySelectorAll('.action-menu').forEach(m => { m.hidden = true; });
-  if (menu) menu.hidden = wasOpen;
+  closeAll();
+  if (menu && !wasOpen) { menu.hidden = false; place(menu, btn); }
 });
+window.addEventListener('scroll', closeAll, true);
+window.addEventListener('resize', closeAll);

@@ -1,5 +1,5 @@
 import { confirmDialog } from './ui-confirm.js?v=1';
-import { actionMenu } from './ui-menu.js?v=1';
+import { actionMenu } from './ui-menu.js?v=2';
 import { showToast } from './ui-toast.js?v=1';
 import { db, auth } from '../firebase-init.js';
 import { collection, getDocs, doc, getDoc } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
@@ -89,7 +89,7 @@ function renderUserRow(u, editable, rolesById) {
       <td>${escapeHtml(u.lastName || '—')}</td>
       <td>${escapeHtml(u.firstName || '—')}</td>
       <td>${escapeHtml(u.email)}</td>
-      <td>${escapeHtml(rolesById.get(u.roleId)?.name || 'Personnalisé')}</td>
+      ${editable ? `<td>${escapeHtml(rolesById.get(u.roleId)?.name || 'Personnalisé')}</td>` : ''}
       <td>${fmtDate(u.createdAt)}</td>
       <td>${fmtDate(u.lastLoginAt)}</td>
       <td>${editable
@@ -131,7 +131,7 @@ export async function renderUsersTab() {
 
   let users, roles;
   try {
-    [users, roles] = await Promise.all([loadUsers(), loadRoles()]);
+    [users, roles] = await Promise.all([loadUsers(), editable ? loadRoles() : []]);
   } catch (err) {
     panel.innerHTML = `<p style="padding:20px;color:var(--danger)">Erreur : ${escapeHtml(err.message)}</p>`;
     return;
@@ -142,7 +142,7 @@ export async function renderUsersTab() {
   panel.innerHTML = `
     <div class="table-scroll"><table class="admin-table">
       <thead>
-        <tr><th>Nom</th><th>Prénom</th><th>Email</th><th>Rôle</th><th>Créé le</th><th>Dernière connexion</th><th></th></tr>
+        <tr><th>Nom</th><th>Prénom</th><th>Email</th>${editable ? '<th>Rôle</th>' : ''}<th>Créé le</th><th>Dernière connexion</th><th></th></tr>
       </thead>
       <tbody>
         ${users.length
@@ -150,7 +150,7 @@ export async function renderUsersTab() {
           : `<tr><td colspan="7" class="empty-cell"><strong>Aucun autre utilisateur.</strong>${editable ? '<br>« + Inviter un utilisateur » donne un accès limité par section.' : ''}</td></tr>`}
       </tbody>
     </table></div>
-    ${renderRolesTable(roles, users, editable)}`;
+    ${editable ? renderRolesTable(roles, users, editable) : ''}`;
 
   if (editable) {
     document.getElementById('add-user-btn').addEventListener('click', () => openUserPanel(null, users, roles));

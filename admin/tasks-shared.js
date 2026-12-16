@@ -3,7 +3,7 @@ import { collection, getDocs, doc, query, orderBy } from 'https://www.gstatic.co
 import { addDoc, updateDoc } from './audit.js?v=2';
 import { loadGuests } from './guests.js?v=13';
 import { loadVendors } from './vendors.js?v=10';
-import { loadUsers } from './users.js?v=9';
+import { loadUsers } from './users.js?v=10';
 import { mountPanel } from './ui-panel.js';
 
 const tasksCol = collection(db, 'tasks');

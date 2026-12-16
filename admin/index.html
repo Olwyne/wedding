@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,100..900&display=swap">
-<link rel="stylesheet" href="/admin/styles.css?v=47">
+<link rel="stylesheet" href="/admin/styles.css?v=48">
 </head>
 <body>
 
@@ -76,6 +76,9 @@
         <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></span> Déroulé jour-J
       </button>
       <div class="nav-group-label" data-nav-group="system">Système</div>
+      <button class="nav-item" data-section="profile">
+        <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span> Mon espace
+      </button>
       <button class="nav-item" data-section="users" hidden>
         <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a7 7 0 0 1 14 0v1"/></svg></span> Utilisateurs
       </button>
@@ -109,11 +112,12 @@
       <div id="tab-calendar" class="tab-panel" hidden></div>
       <div id="tab-users" class="tab-panel" hidden></div>
       <div id="tab-history" class="tab-panel" hidden></div>
+      <div id="tab-profile" class="tab-panel" hidden></div>
       <div id="tab-settings" class="tab-panel" hidden></div>
     </div>
   </main>
 </div>
 
-<script type="module" src="/admin/script.js?v=38"></script>
+<script type="module" src="/admin/script.js?v=40"></script>
 </body>
 </html>

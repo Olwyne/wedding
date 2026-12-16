@@ -72,8 +72,7 @@ service cloud.firestore {
     }
 
     match /roles/{roleId} {
-      allow read: if perm('users') in ['read', 'write'];
-      allow write: if perm('users') == 'write';
+      allow read, write: if perm('users') == 'write';
     }
 
     match /auditLog/{entryId} {

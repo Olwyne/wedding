@@ -1,5 +1,5 @@
 import { confirmDialog } from './ui-confirm.js?v=1';
-import { actionMenu } from './ui-menu.js?v=1';
+import { actionMenu } from './ui-menu.js?v=2';
 import { showToast } from './ui-toast.js?v=1';
 import { db } from '../firebase-init.js';
 import { collection, getDocs, doc } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';

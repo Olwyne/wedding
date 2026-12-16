@@ -1,11 +1,8 @@
 import { showToast } from './ui-toast.js?v=1';
 import { db } from '../firebase-init.js';
 import { doc, getDoc } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
-import { setDoc, updateDoc } from './audit.js?v=2';
+import { setDoc } from './audit.js?v=2';
 import { canWrite } from './permissions.js?v=2';
-import { auth } from '../firebase-init.js';
-import { openAccountPanel } from './account.js?v=1';
-import { ensurePreviewToken } from './users.js?v=9';
 
 const generalDocRef = doc(db, 'settings', 'general');
 
@@ -38,207 +35,86 @@ async function loadSettings() {
   }
 }
 
-const toHex = (buf) => Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
-
-async function wireMcp(panel) {
-  const uid = auth.currentUser?.uid;
-  if (!uid) return;
-  const adminRef = doc(db, 'admins', uid);
-  const enabledEl = panel.querySelector('#mcp-enabled');
-  const genBtn = panel.querySelector('#mcp-generate');
-  const noteEl = panel.querySelector('#mcp-key-note');
-  let me = {};
-  try { me = (await getDoc(adminRef)).data() || {}; } catch (err) { console.error('load mcp state failed', err); return; }
-
-  const refresh = () => {
-    enabledEl.checked = !!me.mcpEnabled;
-    enabledEl.nextElementSibling.textContent = me.mcpEnabled ? 'Activé' : 'Désactivé';
-    genBtn.disabled = !me.mcpEnabled;
-    genBtn.textContent = me.mcpKeyHash ? 'Régénérer la clé' : 'Générer une clé';
-    noteEl.textContent = me.mcpKeyCreatedAt ? `Clé générée le ${new Date(me.mcpKeyCreatedAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}. Elle n'est affichée qu'à la génération.` : 'Aucune clé générée.';
-  };
-  enabledEl.disabled = false;
-  refresh();
-
-  enabledEl.addEventListener('change', async () => {
-    enabledEl.disabled = true;
-    try {
-      await updateDoc(adminRef, { mcpEnabled: enabledEl.checked });
-      me.mcpEnabled = enabledEl.checked;
-    } catch (err) {
-      showToast({ message: `Erreur : ${err.message}`, tone: 'error' });
-    }
-    enabledEl.disabled = false;
-    refresh();
-  });
-
-  genBtn.addEventListener('click', async () => {
-    genBtn.disabled = true;
-    try {
-      const bytes = crypto.getRandomValues(new Uint8Array(32));
-      const key = 'wmcp_' + btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-      const hash = toHex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key)));
-      const mcpKeyCreatedAt = new Date().toISOString();
-      await updateDoc(adminRef, { mcpKeyHash: hash, mcpKeyCreatedAt });
-      me = { ...me, mcpKeyHash: hash, mcpKeyCreatedAt };
-      panel.querySelector('#mcp-key').textContent = key;
-      panel.querySelector('#mcp-key-box').hidden = false;
-      const copy = panel.querySelector('#mcp-copy');
-      copy.textContent = 'Copier';
-      copy.onclick = async () => { await navigator.clipboard.writeText(key); copy.textContent = 'Copié !'; };
-      showToast({ message: 'Clé générée : copie-la maintenant, elle ne sera plus affichée.', tone: 'success' });
-    } catch (err) {
-      showToast({ message: `Erreur : ${err.message}`, tone: 'error' });
-    }
-    refresh();
-  });
-}
-
 export async function renderSettingsTab() {
   const panel = document.getElementById('tab-settings');
   panel.innerHTML = '<p style="padding:20px;color:var(--muted)">Chargement…</p>';
   document.getElementById('section-action').innerHTML = '';
 
   const editable = canWrite('settings');
-  let settings;
-  try {
-    settings = await loadSettings();
-  } catch (err) {
-    panel.innerHTML = `<p style="padding:20px;color:var(--danger)">Erreur : ${err.message}</p>`;
-    return;
-  }
+  const settings = await loadSettings();
   const childrenAllowed = settings.childrenAllowed === false ? false : settings.childrenAllowed === 'tolerated' ? 'tolerated' : true;
-  const rsvpDeadline = settings.rsvpDeadline || '';
   const hideAddresses = !!settings.hideAddresses;
 
-  // Convert stored ISO string to local datetime-local value (YYYY-MM-DDTHH:MM)
+  // Stored ISO string -> local datetime-local value (YYYY-MM-DDTHH:MM)
   let deadlineInputVal = '';
-  if (rsvpDeadline) {
-    try {
-      const d = new Date(rsvpDeadline);
-      const pad = n => String(n).padStart(2, '0');
-      deadlineInputVal = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-    } catch (_) {}
+  if (settings.rsvpDeadline) {
+    const d = new Date(settings.rsvpDeadline);
+    const pad = n => String(n).padStart(2, '0');
+    if (!isNaN(d)) deadlineInputVal = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
+
+  const MODES = [['true', 'Autorisés'], ['tolerated', 'Tolérés'], ['false', 'Non autorisés']];
+  const currentMode = String(childrenAllowed);
+  const dis = editable ? '' : 'disabled';
 
   panel.innerHTML = `
-    <h3 class="dashboard-subtitle">Mon espace</h3>
-    <div class="settings-row">
-      <div style="flex:1">
-        <div class="settings-row-title">Mon compte</div>
-        <div class="settings-row-sub">Changer mon mot de passe.</div>
-      </div>
-      <button type="button" id="settings-account-btn" class="btn-secondary">Ouvrir</button>
-    </div>
-    <div class="settings-row">
-      <div style="flex:1">
-        <div class="settings-row-title">Site public</div>
-        <div class="settings-row-sub">Voir le site tel que les invités le découvrent.</div>
-      </div>
-      <a href="../" target="_blank" rel="noopener" class="btn-secondary" style="text-decoration:none">Ouvrir</a>
-    </div>
-    <div class="settings-row">
-      <div style="flex:1">
-        <div class="settings-row-title">Invitation simulée</div>
-        <div class="settings-row-sub">Voir le site avec une invitation d'exemple.</div>
-      </div>
-      <a id="settings-preview-link" href="../?invite=EXEMPLE" target="_blank" rel="noopener" class="btn-secondary" style="text-decoration:none">Ouvrir</a>
-    </div>
-    <div class="settings-row" id="mcp-row">
-      <div style="flex:1">
-        <div class="settings-row-title">Accès MCP (assistant IA)</div>
-        <div class="settings-row-sub">Clé personnelle : ce que fait l'assistant est enregistré à ton nom, avec tes droits. Désactivé par défaut.</div>
-        <div id="mcp-key-box" class="password-reveal" hidden style="margin-top:10px"><code id="mcp-key"></code><button type="button" class="btn-secondary" id="mcp-copy">Copier</button></div>
-        <div id="mcp-key-note" class="settings-row-sub" style="margin-top:6px"></div>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end">
-        <label class="settings-toggle">
-          <input type="checkbox" id="mcp-enabled" disabled>
-          <span class="settings-toggle-label">Désactivé</span>
+    <div class="setting-cards">
+      <section class="setting-card">
+        <header><h4>Enfants</h4><p>Comment les enfants apparaissent sur le formulaire public. « Tolérés » ajoute une suggestion de garde.</p></header>
+        <div class="segmented" role="group" aria-label="Enfants">
+          ${MODES.map(([v, label]) => `<button type="button" class="segmented-item ${currentMode === v ? 'active' : ''}" data-mode="${v}" ${dis}>${label}</button>`).join('')}
+        </div>
+      </section>
+      <section class="setting-card">
+        <header><h4>Cacher les adresses</h4><p>Remplace les adresses et liens de carte par un message indiquant que les lieux seront communiqués par mail.</p></header>
+        <label class="switch-row">
+          <span class="toggle"><input type="checkbox" id="setting-hide-addresses" ${dis} ${hideAddresses ? 'checked' : ''}><span class="toggle-track"></span></span>
+          <span class="switch-label">${hideAddresses ? 'Activé' : 'Désactivé'}</span>
         </label>
-        <button type="button" class="btn-secondary" id="mcp-generate" disabled>Générer une clé</button>
-      </div>
-    </div>
-    <h3 class="dashboard-subtitle">Paramètres du site</h3>
-    <div class="settings-row">
-      <div style="flex:1">
-        <div class="settings-row-title">Enfants</div>
-        <div class="settings-row-sub">Détermine comment les enfants apparaissent sur le formulaire public.</div>
-      </div>
-      <select id="setting-children-mode" ${editable ? '' : 'disabled'} style="min-width:220px">
-        <option value="true" ${childrenAllowed === true ? 'selected' : ''}>Autorisés</option>
-        <option value="tolerated" ${childrenAllowed === 'tolerated' ? 'selected' : ''}>Tolérés (suggestion de garde)</option>
-        <option value="false" ${childrenAllowed === false ? 'selected' : ''}>Non autorisés</option>
-      </select>
-    </div>
-    <div class="settings-row">
-      <div style="flex:1">
-        <div class="settings-row-title">Cacher les adresses</div>
-        <div class="settings-row-sub">Remplace les adresses et liens de carte par un message indiquant que les lieux seront communiqués par mail.</div>
-      </div>
-      <label class="settings-toggle">
-        <input type="checkbox" id="setting-hide-addresses" ${editable ? '' : 'disabled'} ${hideAddresses ? 'checked' : ''}>
-        <span class="settings-toggle-label">${hideAddresses ? 'Activé' : 'Désactivé'}</span>
-      </label>
-    </div>
-    <div class="settings-row">
-      <div style="flex:1">
-        <div class="settings-row-title">Date limite RSVP</div>
-        <div class="settings-row-sub">Après cette date, le formulaire public affiche un message de clôture. Laisser vide pour désactiver.</div>
-      </div>
-      <input type="datetime-local" id="setting-rsvp-deadline" ${editable ? '' : 'disabled'} style="min-width:220px" value="${deadlineInputVal}">
+      </section>
+      <section class="setting-card">
+        <header><h4>Date limite RSVP</h4><p>Après cette date, le formulaire public affiche un message de clôture. Laisser vide pour désactiver.</p></header>
+        <div class="field" style="margin:0"><input type="datetime-local" id="setting-rsvp-deadline" ${dis} value="${deadlineInputVal}"></div>
+      </section>
     </div>`;
 
-  panel.querySelector('#settings-account-btn').addEventListener('click', openAccountPanel);
-  await wireMcp(panel);
-  const uid = auth.currentUser?.uid;
-  if (uid) {
-    ensurePreviewToken(uid).then(token => {
-      const link = panel.querySelector('#settings-preview-link');
-      if (token && link) link.href = `../?invite=${token}`;
-    }).catch(err => console.error('ensurePreviewToken failed', err));
-  }
+  if (!editable) return;
 
-  if (editable) {
-    panel.querySelector('#setting-children-mode').addEventListener('change', async e => {
-      e.target.disabled = true;
-      try {
-        const raw = e.target.value;
-        const val = raw === 'false' ? false : raw === 'tolerated' ? 'tolerated' : true;
-        await saveChildrenAllowed(val);
-      } catch (err) {
-        console.error('saveChildrenAllowed failed', err);
-        showToast({ message: `Erreur : ${err.message}`, tone: 'error' });
-      } finally {
-        e.target.disabled = false;
-      }
-    });
+  const save = async (data, el) => {
+    el.forEach(e => { e.disabled = true; });
+    try {
+      await setDoc(generalDocRef, data, { merge: true });
+      return true;
+    } catch (err) {
+      console.error('saveSetting failed', err);
+      showToast({ message: `Erreur : ${err.message}`, tone: 'error' });
+      return false;
+    } finally {
+      el.forEach(e => { e.disabled = false; });
+    }
+  };
 
-    panel.querySelector('#setting-hide-addresses').addEventListener('change', async e => {
-      e.target.disabled = true;
-      const label = e.target.nextElementSibling;
-      try {
-        await setDoc(generalDocRef, { hideAddresses: e.target.checked }, { merge: true });
-        if (label) label.textContent = e.target.checked ? 'Activé' : 'Désactivé';
-      } catch (err) {
-        console.error('saveHideAddresses failed', err);
-        showToast({ message: `Erreur : ${err.message}`, tone: 'error' });
-      } finally {
-        e.target.disabled = false;
-      }
-    });
+  const modeBtns = [...panel.querySelectorAll('.segmented-item')];
+  modeBtns.forEach(btn => btn.addEventListener('click', async () => {
+    const raw = btn.dataset.mode;
+    const val = raw === 'false' ? false : raw === 'tolerated' ? 'tolerated' : true;
+    if (await save({ childrenAllowed: val }, modeBtns)) {
+      modeBtns.forEach(b => b.classList.toggle('active', b === btn));
+      showToast({ message: 'Enregistré', tone: 'success' });
+    }
+  }));
 
-    panel.querySelector('#setting-rsvp-deadline').addEventListener('change', async e => {
-      e.target.disabled = true;
-      try {
-        const val = e.target.value ? new Date(e.target.value).toISOString() : null;
-        await setDoc(generalDocRef, { rsvpDeadline: val }, { merge: true });
-      } catch (err) {
-        console.error('saveRsvpDeadline failed', err);
-        showToast({ message: `Erreur : ${err.message}`, tone: 'error' });
-      } finally {
-        e.target.disabled = false;
-      }
-    });
-  }
+  const hideEl = panel.querySelector('#setting-hide-addresses');
+  hideEl.addEventListener('change', async () => {
+    if (await save({ hideAddresses: hideEl.checked }, [hideEl])) {
+      hideEl.closest('.switch-row').querySelector('.switch-label').textContent = hideEl.checked ? 'Activé' : 'Désactivé';
+      showToast({ message: 'Enregistré', tone: 'success' });
+    }
+  });
+
+  const deadlineEl = panel.querySelector('#setting-rsvp-deadline');
+  deadlineEl.addEventListener('change', async () => {
+    const val = deadlineEl.value ? new Date(deadlineEl.value).toISOString() : null;
+    if (await save({ rsvpDeadline: val }, [deadlineEl])) showToast({ message: 'Enregistré', tone: 'success' });
+  });
 }
