@@ -85,7 +85,30 @@ function emailWrap(rows) {
   </body></html>`;
 }
 
-function buildRelanceHtml({ name, token, origin, lang }) {
+const WEDDING_DATE = new Date('2027-07-24T00:00:00+02:00');
+const DAY_MS = 86400000;
+
+// Dates injected in the mails: RSVP deadline (from settings) and countdown to the wedding.
+function buildDateContext(rsvpDeadline, now = new Date()) {
+  const ctx = {};
+  const dl = rsvpDeadline ? new Date(rsvpDeadline) : null;
+  if (dl && !isNaN(dl)) {
+    ctx.deadlineFr = dl.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' });
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Paris', year: 'numeric', month: 'numeric', day: 'numeric' })
+      .formatToParts(dl).map(x => [x.type, x.value]));
+    ctx.deadlineZh = `${p.year}年${p.month}月${p.day}日`;
+  }
+  const days = Math.ceil((WEDDING_DATE - now) / DAY_MS);
+  if (days > 0) {
+    const weeks = Math.round(days / 7);
+    if (days === 1) { ctx.countdownFr = 'demain'; ctx.countdownZh = '明天'; }
+    else if (days >= 14) { ctx.countdownFr = `dans ${weeks} semaines`; ctx.countdownZh = `${weeks}周后`; }
+    else { ctx.countdownFr = `dans ${days} jours`; ctx.countdownZh = `${days}天后`; }
+  }
+  return ctx;
+}
+
+function buildRelanceHtml({ name, token, origin, lang, deadlineFr, deadlineZh }) {
   const linkZh = escapeHtml(`${origin}/?invite=${encodeURIComponent(token)}&lang=zh`);
   const link = lang === 'zh'
     ? linkZh
@@ -96,18 +119,18 @@ function buildRelanceHtml({ name, token, origin, lang }) {
       <h1 style="margin:0 0 16px;font-size:20px;color:#3a1010;font-weight:600;">Nous attendons votre réponse</h1>
       <p style="margin:0 0 8px;font-size:14px;color:#3a1010;line-height:1.7;">Bonjour ${escapeHtml(name)},</p>
       <p style="margin:0 0 20px;font-size:14px;color:#555;line-height:1.7;">Nous organisons notre mariage et nous n'avons pas encore reçu votre réponse. Nous serions ravis de vous compter parmi nous !</p>
-      <p style="margin:0 0 4px;font-size:14px;color:#555;">Merci de confirmer votre présence :</p>
+      <p style="margin:0 0 4px;font-size:14px;color:#555;">Merci de confirmer votre présence${deadlineFr ? ` <strong>avant le ${escapeHtml(deadlineFr)}</strong>` : ''} :</p>
       <a href="${link}" style="${btnStyle}">Confirmer ma présence</a>
     </td></tr>
     <tr><td style="padding:0 32px 10px;">
       <div style="height:1px;background:#eee;margin-bottom:20px;"></div>
       <p style="margin:0 0 8px;font-size:14px;color:#3a1010;">亲爱的 ${escapeHtml(name)}，</p>
-      <p style="margin:0 0 20px;font-size:14px;color:#555;line-height:1.7;">我们正在筹备婚礼，但还未收到您的回复。我们非常期待您的到来！</p>
+      <p style="margin:0 0 20px;font-size:14px;color:#555;line-height:1.7;">我们正在筹备婚礼，但还未收到您的回复。我们非常期待您的到来！${deadlineZh ? `请在 <strong>${escapeHtml(deadlineZh)}</strong> 前回复。` : ''}</p>
       <a href="${linkZh}" style="${btnStyle}">确认出席</a>
     </td></tr>`);
 }
 
-function buildRappelHtml({ name, events }) {
+function buildRappelHtml({ name, events, countdownFr, countdownZh }) {
   const eventList = Array.isArray(events) && events.length
     ? `<ul style="margin:8px 0 16px;padding-left:20px;color:#3a1010;font-size:14px;">${events.map(e => `<li>${escapeHtml(e)}</li>`).join('')}</ul>`
     : '';
@@ -117,7 +140,7 @@ function buildRappelHtml({ name, events }) {
     <tr><td style="padding:34px 32px 10px;">
       <h1 style="margin:0 0 16px;font-size:20px;color:#3a1010;font-weight:600;">On se retrouve bientôt !</h1>
       <p style="margin:0 0 8px;font-size:14px;color:#3a1010;line-height:1.7;">Bonjour ${escapeHtml(name)},</p>
-      <p style="margin:0 0 16px;font-size:14px;color:#555;line-height:1.7;">Le grand jour approche ! Nous avons hâte de célébrer ce jour avec vous.</p>
+      <p style="margin:0 0 16px;font-size:14px;color:#555;line-height:1.7;">${countdownFr ? `Le mariage a lieu <strong>${countdownFr}</strong> !` : 'Le grand jour approche !'} Nous avons hâte de célébrer ce jour avec vous. Pensez à organiser votre venue (transport, hébergement) et prévenez-nous au plus vite en cas d'empêchement.</p>
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
         <tr>
           <td style="padding:10px 0;border-bottom:1px solid #eee;color:#999;font-size:12px;letter-spacing:.05em;text-transform:uppercase;width:40%;">Date</td>
@@ -133,7 +156,7 @@ function buildRappelHtml({ name, events }) {
     <tr><td style="padding:0 32px 10px;">
       <div style="height:1px;background:#eee;margin:20px 0;"></div>
       <p style="margin:0 0 8px;font-size:14px;color:#3a1010;">亲爱的 ${escapeHtml(name)}，</p>
-      <p style="margin:0 0 16px;font-size:14px;color:#555;line-height:1.7;">婚礼的日子快到了！我们非常期待与您共同庆祝这一美好时刻。</p>
+      <p style="margin:0 0 16px;font-size:14px;color:#555;line-height:1.7;">${countdownZh ? `婚礼将在<strong>${countdownZh}</strong>举行！` : '婚礼的日子快到了！'}我们非常期待与您共同庆祝这一美好时刻。请提前安排好交通和住宿，如有变动请尽快告知我们。</p>
       ${eventListZh ? `<p style="margin:0 0 4px;font-size:12px;color:#999;text-transform:uppercase;letter-spacing:.05em;">您的活动</p>${eventListZh}` : ''}
       <p style="margin:8px 0 0;font-size:13px;color:#aaa;">如有任何问题，请直接回复此邮件。</p>
     </td></tr>`);
@@ -213,6 +236,12 @@ export default async function handler(req, res) {
   const subject = buildSubject(type);
   const sent = [];
   const failed = [];
+  const isReminder = type === 'relance' || type === 'rappel';
+  let dateCtx = {};
+  if (isReminder) {
+    const settings = await admin.firestore().doc('settings/general').get();
+    dateCtx = buildDateContext(settings.data()?.rsvpDeadline);
+  }
 
   for (const recipient of recipients) {
     if (!recipient.email) { failed.push({ email: '(none)', error: 'no email' }); continue; }
@@ -221,9 +250,15 @@ export default async function handler(req, res) {
         recipient.email,
         recipient.name,
         subject,
-        buildHtml(type, { ...recipient, origin: origin || '' }),
+        buildHtml(type, { ...recipient, ...dateCtx, origin: origin || '' }),
       );
       sent.push(recipient.email);
+      if (isReminder && recipient.token) {
+        // Best effort: a failed bookkeeping write must not report the mail as failed.
+        await admin.firestore().collection('guests').doc(String(recipient.token))
+          .update({ lastReminder: { type, at: new Date().toISOString() } })
+          .catch(err => console.error('lastReminder update failed', err));
+      }
     } catch (err) {
       failed.push({ email: recipient.email, error: err.message });
     }

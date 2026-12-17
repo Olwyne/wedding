@@ -2,12 +2,12 @@ import './ui-menu.js?v=2';
 import { confirmDialog } from './ui-confirm.js?v=2';
 import { showToast } from './ui-toast.js?v=2';
 import { db } from '../firebase-init.js';
-import { collection, getDocs, doc } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+import { collection, getDocs, getDoc, doc } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
 import { setDoc, updateDoc, deleteDoc } from './audit.js?v=2';
 import { loadEvents } from './events.js?v=8';
 import { canWrite } from './permissions.js?v=2';
 import { loadChildrenAllowed } from './settings.js?v=2';
-import { sendEmailWithConfirm } from './email.js?v=3';
+import { sendEmailWithConfirm } from './email.js?v=4';
 import { mountPanel } from './ui-panel.js';
 import { escapeHtml } from './ui-escape.js?v=1';
 
@@ -73,15 +73,37 @@ function passesFilters(g) {
   return true;
 }
 
+const REMINDER_TARGET = { relance: 'pending', rappel: 'confirmed' };
+const RECENT_REMINDER_DAYS = 7;
+
+// Always independent of the list filters: « relance » = not answered yet, « rappel » = confirmed.
+function reminderRecipients(type, allGuests) {
+  return allGuests.filter(g => guestStatus(g) === REMINDER_TARGET[type] && g.email);
+}
+
 function renderEmailBulkButton(type, allGuests) {
-  const targetStatus = type === 'relance' ? 'pending' : 'confirmed';
-  const eligible = allGuests.filter(g => passesFilters(g) && guestStatus(g) === targetStatus && g.email);
-  if (eligible.length === 0) return '';
+  const count = reminderRecipients(type, allGuests).length;
   const mailIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="13" height="13" style="vertical-align:-2px;margin-right:5px"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m2 7 10 7 10-7"/></svg>';
-  const label = type === 'relance'
-    ? `Relancer tous (${eligible.length})`
-    : `Rappel J à tous (${eligible.length})`;
-  return `<button class="btn-secondary" id="bulk-email-btn" data-email-type="${type}">${mailIcon}${label}</button>`;
+  const label = type === 'relance' ? `Relancer les sans réponse (${count})` : `Rappel avant le mariage (${count})`;
+  const title = type === 'relance'
+    ? 'Email aux invités qui n’ont pas répondu, avec la date limite'
+    : 'Email aux invités confirmés, avec le compte à rebours';
+  return `<button class="btn-secondary" data-bulk-email="${type}" title="${title}"${count ? '' : ' disabled'}>${mailIcon}${label}</button>`;
+}
+
+// Warnings shown in the confirmation pop-up: closed form, guests mailed too recently.
+function reminderNote(type, recipients, guestsById, rsvpDeadline) {
+  const notes = [];
+  if (type === 'relance' && rsvpDeadline && new Date(rsvpDeadline) < new Date()) {
+    notes.push('La date limite RSVP est dépassée : le formulaire est fermé, les invités ne pourront plus répondre.');
+  }
+  const since = Date.now() - RECENT_REMINDER_DAYS * 86400000;
+  const recent = recipients.filter(r => {
+    const at = guestsById[r.token]?.lastReminder?.at;
+    return at && new Date(at).getTime() > since;
+  });
+  if (recent.length) notes.push(`${recent.length} invité(s) ont déjà reçu une relance il y a moins de ${RECENT_REMINDER_DAYS} jours.`);
+  return notes;
 }
 
 const SIDE_OPTIONS = [['marie', 'Marié'], ['mariee', 'Mariée'], ['deux', 'Les deux']];
@@ -135,15 +157,12 @@ function renderDropdown(id, label, options, selectedSet) {
 }
 
 function renderFilterBar(events, allGuests) {
-  let bulkBtn = '';
-  if (statusFilters.size === 1 && statusFilters.has('pending')) bulkBtn = renderEmailBulkButton('relance', allGuests);
-  else if (statusFilters.size === 1 && statusFilters.has('confirmed')) bulkBtn = renderEmailBulkButton('rappel', allGuests);
   return `
     <div class="filter-bar">
       ${renderDropdown('events', 'Événement', events.map(e => [e.id, e.title_fr]), eventFilters)}
       ${renderDropdown('side', 'Côté', SIDE_OPTIONS, sideFilters)}
       ${renderDropdown('status', 'Statut', STATUS_OPTIONS, statusFilters)}
-      ${bulkBtn ? `<div class="filter-bar-actions">${bulkBtn}</div>` : ''}
+      <div class="filter-bar-actions">${renderEmailBulkButton('relance', allGuests)}${renderEmailBulkButton('rappel', allGuests)}</div>
     </div>`;
 }
 
@@ -433,27 +452,28 @@ export async function renderGuestsTab() {
       }
     });
   });
-  const bulkEmailBtn = panel.querySelector('#bulk-email-btn');
-  if (bulkEmailBtn) {
-    bulkEmailBtn.addEventListener('click', async () => {
-      const type = bulkEmailBtn.dataset.emailType;
-      const targetStatus = type === 'relance' ? 'pending' : 'confirmed';
-      const recipients = guests
-        .filter(g => passesFilters(g) && guestStatus(g) === targetStatus && g.email)
-        .map(g => ({
-          name: g.name,
-          email: g.email,
-          token: g.id,
-          lang: g.lang || 'fr',
-          events: Object.keys(g.rsvp?.confirmedEvents || {})
-            .filter(id => g.rsvp.confirmedEvents[id])
-            .map(id => eventById[id]?.title_fr || id),
-        }));
+  panel.querySelectorAll('[data-bulk-email]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const type = btn.dataset.bulkEmail;
+      const recipients = reminderRecipients(type, guests).map(g => ({
+        name: g.name,
+        email: g.email,
+        token: g.id,
+        lang: g.lang || 'fr',
+        events: Object.keys(g.rsvp?.confirmedEvents || {})
+          .filter(id => g.rsvp.confirmedEvents[id])
+          .map(id => eventById[id]?.title_fr || id),
+      }));
+      if (!recipients.length) return;
+      let rsvpDeadline = null;
+      try { rsvpDeadline = (await getDoc(doc(db, 'settings', 'general'))).data()?.rsvpDeadline ?? null; } catch { /* note only */ }
+      const guestsById = Object.fromEntries(guests.map(g => [g.id, g]));
       try {
-        await sendEmailWithConfirm(type, recipients);
+        const result = await sendEmailWithConfirm(type, recipients, { notes: reminderNote(type, recipients, guestsById, rsvpDeadline), rsvpDeadline });
+        if (result?.sent) renderGuestsTab();
       } catch { /* cancelled */ }
     });
-  }
+  });
   if (editable) {
     document.getElementById('add-guest-btn').addEventListener('click', () =>
       openGuestPanel(null, guests, events, childrenAllowed)

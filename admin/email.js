@@ -45,7 +45,10 @@ async function doSend(type, recipients) {
   return res.json();
 }
 
-export function sendEmailWithConfirm(type, recipients, eventById) {
+const fmtLong = iso => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+
+// opts.notes: warnings shown above the buttons; opts.rsvpDeadline: ISO date quoted in the mail (relance).
+export function sendEmailWithConfirm(type, recipients, { notes = [], rsvpDeadline = null } = {}) {
   return new Promise((resolve, reject) => {
     const overlay = document.createElement('div');
     overlay.className = 'panel-overlay';
@@ -69,6 +72,9 @@ export function sendEmailWithConfirm(type, recipients, eventById) {
       <div class="panel-body">
         ${buildRecipientList(recipients)}
         ${subject ? `<p style="color:var(--muted);font-size:13px">Sujet : <em>${escapeHtml(subject)}</em></p>` : ''}
+        ${type === 'relance' ? `<p style="color:var(--muted);font-size:13px">${rsvpDeadline ? `Le mail rappellera la date limite : <strong>${escapeHtml(fmtLong(rsvpDeadline))}</strong>.` : 'Aucune date limite RSVP définie (Paramètres) : le mail n’en mentionnera pas.'}</p>` : ''}
+        ${type === 'rappel' ? '<p style="color:var(--muted);font-size:13px">Le mail indiquera le temps restant avant le mariage à la date d’envoi.</p>' : ''}
+        ${notes.map(n => `<p style="color:var(--warning, #b26a00);font-size:13px">⚠ ${escapeHtml(n)}</p>`).join('')}
         <p id="email-modal-result" style="display:none"></p>
       </div>
       <div class="panel-footer">
