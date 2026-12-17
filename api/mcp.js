@@ -5,11 +5,12 @@ import { admin } from './lib/auth.js';
 // Auth: `Authorization: Bearer <personal key>`, generated per user in back office Settings (only its SHA-256 is stored,
 // on admins/<uid>.mcpKeyHash, and only honoured while admins/<uid>.mcpEnabled is true). Every call acts as that user:
 // it is bounded by the user's own permissions and writes are recorded in `auditLog`. `admins` is deliberately not exposed.
-const COLLECTIONS = ['guests', 'events', 'tables', 'vendors', 'tasks', 'runOfShow', 'timelineLanes', 'blocks'];
+const COLLECTIONS = ['guests', 'guestNotes', 'events', 'tables', 'vendors', 'tasks', 'runOfShow', 'timelineLanes', 'blocks'];
 const SINGLE_DOCS = { general: 'settings/general', budget: 'settings/budget' };
 
 const FIELDS_DOC = 'Sous-champs via dot-notation (ex. "rsvp.confirmedEvents.<eventId>": true). '
   + 'guests: name, rsvp{status,adults,children,confirmedEvents{eventId:bool}}, maxAdults, maxChildren. '
+  + 'guestNotes (privé, l\'id du document = l\'id de l\'invité): name, relation (lien avec les mariés), placementNotes (contraintes de placement). '
   + 'vendors (= prestataires et dépenses du budget): category, name, contact, status, total (nombre en €), dueDate, link, notes, payments[]. '
   + 'tasks (checklist): title, description, status (todo|in_progress|done), dueDate, assignedTo, milestone.';
 
@@ -77,7 +78,7 @@ const db = () => admin.firestore();
 
 // Which back-office permission section governs each MCP collection / settings doc.
 const SECTION_OF = {
-  guests: 'guests', events: 'events', tables: 'tables', vendors: 'vendors', tasks: 'todo',
+  guests: 'guests', guestNotes: 'guests', events: 'events', tables: 'tables', vendors: 'vendors', tasks: 'todo',
   runOfShow: 'dayof', timelineLanes: 'dayof', blocks: 'blocks', general: 'settings', budget: 'budget',
 };
 
@@ -137,7 +138,10 @@ async function callTool(name, args = {}, user) {
     if (name === 'update_document') {
       if (!COLLECTIONS.includes(args.collection) || !args.id) throw new Error('Unknown collection or missing id');
       need(user, args.collection, 'write');
-      await db().collection(args.collection).doc(args.id).update(fields); // throws if doc missing
+      const ref = db().collection(args.collection).doc(args.id);
+      // guestNotes docs are keyed by guest id and may not exist yet: upsert them; everything else throws if the doc is missing.
+      if (args.collection === 'guestNotes') await ref.set(fields, { merge: true });
+      else await ref.update(fields);
       await logAudit(user, 'update', args.collection, args.id, fields);
       return { ok: true };
     }

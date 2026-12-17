@@ -31,6 +31,12 @@ service cloud.firestore {
         || (perm('witnesses') == 'write' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['weddingParty']));
     }
 
+    // Private seating notes per guest (relation, placement constraints); never readable by guests.
+    match /guestNotes/{guestId} {
+      allow read: if perm('guests') in ['read', 'write'] || perm('tables') in ['read', 'write'];
+      allow write: if perm('guests') == 'write';
+    }
+
     match /settings/general {
       allow read: if true;
       allow write: if perm('settings') == 'write';

@@ -428,6 +428,7 @@ export async function renderGuestsTab() {
           onUndo: () => { if (row) row.style.display = ''; },
           commit: async () => {
             await deleteDoc(doc(db, 'guests', guestId));
+            deleteDoc(doc(db, 'guestNotes', guestId)).catch(() => { /* no note, or no access */ });
             renderGuestsTab();
           },
         });
@@ -631,6 +632,15 @@ function openGuestPanel(id, guests, events, childrenAllowed) {
             </div>`).join('')}
         </div>
       </div>
+      <label class="field">
+        <span>Relation avec nous</span>
+        <input id="guest-relation" placeholder="Ex. amie de fac de Sophie, cousin de Ruiyuan" disabled>
+      </label>
+      <label class="field">
+        <span>Notes de placement</span>
+        <textarea id="guest-placement" placeholder="Ex. à côté de Léa, surtout pas près de Marc" disabled></textarea>
+        <small style="color:var(--muted)">Privé : jamais visible par l’invité.</small>
+      </label>
       ${isNew ? '' : rsvpTailHtml(rsvp)}
       <p id="panel-error" class="login-error" hidden></p>
       <div id="invite-result" hidden></div>
@@ -750,6 +760,20 @@ function openGuestPanel(id, guests, events, childrenAllowed) {
     }
   });
 
+  // Internal notes live in guestNotes/{guestId}, NOT on the guest doc: guest docs are readable by anyone holding the invite token.
+  const relationEl = panelEl.querySelector('#guest-relation');
+  const placementEl = panelEl.querySelector('#guest-placement');
+  const enableNotes = () => { relationEl.disabled = false; placementEl.disabled = false; };
+  if (isNew) enableNotes();
+  else {
+    getDoc(doc(db, 'guestNotes', id))
+      .then(snap => { relationEl.value = snap.data()?.relation || ''; placementEl.value = snap.data()?.placementNotes || ''; enableNotes(); })
+      .catch(() => { relationEl.placeholder = 'Notes indisponibles (accès ou règles Firestore)'; });
+  }
+  const saveNotes = (guestId, name) => (relationEl.disabled ? null : setDoc(doc(db, 'guestNotes', guestId), {
+    name, relation: relationEl.value.trim(), placementNotes: placementEl.value.trim(),
+  }));
+
   panelEl.querySelector('#panel-save').addEventListener('click', async () => {
     const saveBtn = panelEl.querySelector('#panel-save');
     saveBtn.disabled = true;
@@ -795,6 +819,7 @@ function openGuestPanel(id, guests, events, childrenAllowed) {
             message: panelEl.querySelector('#rsvp-message').value.trim(),
           },
         });
+        await saveNotes(id, name);
       } catch (e) {
         const errEl = panelEl.querySelector('#panel-error');
         errEl.textContent = e.message || 'Erreur lors de l\'enregistrement.';
@@ -811,6 +836,7 @@ function openGuestPanel(id, guests, events, childrenAllowed) {
         createdAt: new Date().toISOString(),
         rsvp: { status: 'pending', name: '', email: '', phone: '', adults: 0, children: 0, extraAdultNames: [], childNames: [], diet: '', message: '', confirmedEvents: {}, respondedAt: null },
       });
+      await saveNotes(token, name)?.catch(err => console.error('guestNotes save failed', err));
       const inviteUrl = `${location.origin}/?invite=${token}`;
       const resultEl = panelEl.querySelector('#invite-result');
       resultEl.hidden = false;

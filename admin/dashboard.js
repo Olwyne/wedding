@@ -1,4 +1,4 @@
-import { loadGuests, computeStats, renderStatsBar, COUPLE } from './guests.js?v=28';
+import { loadGuests, computeStats, renderStatsBar, COUPLE } from './guests.js?v=29';
 import { loadEvents } from './events.js?v=8';
 import { canRead } from './permissions.js?v=2';
 import { escapeHtml } from './ui-escape.js?v=1';
