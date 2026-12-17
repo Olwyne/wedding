@@ -3,7 +3,7 @@ import { collection, getDocs } from 'https://www.gstatic.com/firebasejs/10.7.1/f
 import { loadGuests, COUPLE } from './guests.js?v=28';
 import { canRead } from './permissions.js?v=2';
 import { escapeHtml } from './ui-escape.js?v=1';
-import { MEAL_SLOTS, computeCatering, collectDiets, countByCategory } from './caterer-calc.js?v=2';
+import { MEAL_SLOTS, computeCatering, collectDiets, countByCategory } from './caterer-calc.js?v=3';
 
 function renderMealsTable(rows) {
   return `
@@ -30,7 +30,7 @@ function renderMealsTable(rows) {
           </tr>`).join('')}
       </tbody>
     </table>
-    <p class="stat-detail">Les mariés comptent aux deux repas. « En attente » = invités n’ayant pas répondu, au maximum prévu pour eux. Les repas prestataires se saisissent dans Prestations (hors candidats et rejetés).</p>`;
+    <p class="stat-detail">Les mariés comptent aux deux repas. « En attente » = invités n’ayant pas répondu, au maximum prévu pour eux. Les repas prestataires se saisissent dans Prestations (prestations réservées ou payées uniquement).</p>`;
 }
 
 function renderDiets(diets) {

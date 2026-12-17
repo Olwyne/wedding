@@ -14,7 +14,7 @@ import { renderSettingsTab } from './settings.js?v=5';
 import { renderProfileTab } from './profile.js?v=1';
 import { renderHistoryTab } from './history.js?v=2';
 import { renderWitnessesTab } from './witnesses.js?v=7';
-import { renderCatererTab } from './caterer.js?v=2';
+import { renderCatererTab } from './caterer.js?v=3';
 import { canRead } from './permissions.js?v=2';
 import { SECTIONS as PERM_SECTIONS } from './sections-registry.js?v=3';
 
