@@ -324,6 +324,13 @@ function openVendorPanel(id, vendors) {
       <label class="field"><span>Lien (devis/contrat)</span><input id="v-link" type="url" value="${v('link')}"></label>
       <label class="field"><span>Notes</span><textarea id="v-notes">${v('notes')}</textarea></label>
       <div class="field">
+        <span>Repas à prévoir pour ce prestataire (jour J)</span>
+        <div class="payment-add-row">
+          <label class="field" style="flex:1;margin:0"><span>Midi</span><input id="v-meals-lunch" type="number" min="0" step="1" placeholder="0" value="${vendor?.mealsLunch || ''}"></label>
+          <label class="field" style="flex:1;margin:0"><span>Soir</span><input id="v-meals-evening" type="number" min="0" step="1" placeholder="0" value="${vendor?.mealsEvening || ''}"></label>
+        </div>
+      </div>
+      <div class="field">
         <span>Versements</span>
         <div class="payment-list" id="payment-list">
           ${payments.map((p, i) => renderPaymentRow(p, i)).join('') || '<p style="color:var(--muted);font-size:12.5px">Aucun versement.</p>'}
@@ -390,6 +397,7 @@ function openVendorPanel(id, vendors) {
     const errorEl = panelEl.querySelector('#vendor-error');
     errorEl.hidden = true;
 
+    const mealCount = sel => Math.max(0, Math.trunc(Number(panelEl.querySelector(sel).value)) || 0);
     const selectedCategory = panelEl.querySelector('#v-category').value;
     const customCategory = panelEl.querySelector('#v-category-custom').value.trim();
     const data = {
@@ -403,6 +411,8 @@ function openVendorPanel(id, vendors) {
       notes: panelEl.querySelector('#v-notes').value.trim(),
     coveredBy: panelEl.querySelector('#v-covered').value.trim(),
     coveredAmount: panelEl.querySelector('#v-covered-amount').value === '' ? null : Number(panelEl.querySelector('#v-covered-amount').value),
+      mealsLunch: mealCount('#v-meals-lunch'),
+      mealsEvening: mealCount('#v-meals-evening'),
       payments,
     };
 

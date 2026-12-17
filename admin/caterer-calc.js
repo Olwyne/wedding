@@ -23,7 +23,10 @@ export function computeCatering(guests, vendors, couple) {
         pendingChildren += g.maxChildren ?? 0;
       }
     });
-    const vendorMeals = vendors.reduce((sum, v) => sum + (Number(v[slot.vendorField]) || 0), 0);
+    // Candidates and rejected vendors are not on site on the day, so they get no meal.
+    const vendorMeals = vendors
+      .filter(v => v.status !== 'candidat' && v.status !== 'rejected')
+      .reduce((sum, v) => sum + (Number(v[slot.vendorField]) || 0), 0);
     const confirmedTotal = couple + adults + children + vendorMeals;
     return {
       ...slot, couple, adults, children, vendorMeals, confirmedTotal,

@@ -3,7 +3,7 @@ import { renderDashboardTab } from './dashboard.js?v=12';
 import { renderBlocksTab } from './blocks.js?v=16';
 import { renderGuestsTab } from './guests.js?v=28';
 import { renderTablesTab } from './tables.js?v=6';
-import { renderVendorsTab } from './vendors.js?v=20';
+import { renderVendorsTab } from './vendors.js?v=21';
 import { renderBudgetTab } from './budget.js?v=24';
 import { renderEventsTab } from './events.js?v=10';
 import { renderDayOfTab } from './dayof.js?v=16';
@@ -14,7 +14,7 @@ import { renderSettingsTab } from './settings.js?v=5';
 import { renderProfileTab } from './profile.js?v=1';
 import { renderHistoryTab } from './history.js?v=2';
 import { renderWitnessesTab } from './witnesses.js?v=7';
-import { renderCatererTab } from './caterer.js?v=1';
+import { renderCatererTab } from './caterer.js?v=2';
 import { canRead } from './permissions.js?v=2';
 import { SECTIONS as PERM_SECTIONS } from './sections-registry.js?v=3';
 
