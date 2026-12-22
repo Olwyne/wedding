@@ -1,5 +1,5 @@
 import { db } from '../firebase-init.js';
-import { collection, getDocs } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+import { collection, getDocs } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { loadGuests, COUPLE } from './guests.js?v=29';
 import { canRead } from './permissions.js?v=2';
 import { escapeHtml } from './ui-escape.js?v=1';

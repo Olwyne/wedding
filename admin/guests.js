@@ -2,7 +2,7 @@ import './ui-menu.js?v=2';
 import { confirmDialog } from './ui-confirm.js?v=2';
 import { showToast } from './ui-toast.js?v=2';
 import { db } from '../firebase-init.js';
-import { collection, getDocs, getDoc, doc } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+import { collection, getDocs, getDoc, doc } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { setDoc, updateDoc, deleteDoc } from './audit.js?v=2';
 import { loadEvents } from './events.js?v=8';
 import { canWrite } from './permissions.js?v=2';

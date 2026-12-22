@@ -4,7 +4,7 @@
 import { db, auth } from '../firebase-init.js';
 import {
   collection, addDoc as fsAdd, setDoc as fsSet, updateDoc as fsUpdate, deleteDoc as fsDelete
-} from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { getProfile } from './permissions.js?v=2';
 
 // Housekeeping fields that would only add noise to the history.

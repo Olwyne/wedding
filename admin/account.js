@@ -1,7 +1,7 @@
 import { auth } from '../firebase-init.js';
 import {
   EmailAuthProvider, reauthenticateWithCredential, updatePassword
-} from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
+} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { mountPanel } from './ui-panel.js';
 import { escapeHtml } from './ui-escape.js?v=1';
 

@@ -1,5 +1,5 @@
 import { db } from './firebase-init.js';
-import { doc, getDoc, getDocs, updateDoc, collection, query, orderBy, where } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+import { doc, getDoc, getDocs, updateDoc, collection, query, orderBy, where } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { emailjsConfig } from './emailjs-config.js';
 import { sanitizeHtml } from './admin/richtext.js';
 
