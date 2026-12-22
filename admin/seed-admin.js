@@ -1,5 +1,5 @@
 import { db, auth } from '../firebase-init.js';
-import { doc, setDoc } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+import { doc, setDoc } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { initAuth } from './auth.js';
 
 function log(msg) {

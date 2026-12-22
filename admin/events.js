@@ -1,7 +1,7 @@
 import { confirmDialog } from './ui-confirm.js?v=2';
 import { actionMenu } from './ui-menu.js?v=2';
 import { db } from '../firebase-init.js';
-import { collection, getDocs, doc, query, orderBy } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+import { collection, getDocs, doc, query, orderBy } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { addDoc, updateDoc, deleteDoc } from './audit.js?v=2';
 import { canWrite } from './permissions.js?v=2';
 import { sanitizeHtml, mountRichEditor } from './richtext.js?v=1';

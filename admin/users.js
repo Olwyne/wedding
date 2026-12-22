@@ -2,15 +2,15 @@ import { confirmDialog } from './ui-confirm.js?v=2';
 import { actionMenu } from './ui-menu.js?v=2';
 import { showToast } from './ui-toast.js?v=2';
 import { db, auth } from '../firebase-init.js';
-import { collection, getDocs, doc, getDoc } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+import { collection, getDocs, doc, getDoc } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { addDoc, setDoc, updateDoc, deleteDoc } from './audit.js?v=2';
 import {
   initializeApp, deleteApp
-} from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import { mountPanel } from './ui-panel.js';
 import {
   getAuth, createUserWithEmailAndPassword, signOut
-} from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
+} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { firebaseConfig } from '../firebase-config.js';
 import { SECTIONS } from './sections-registry.js?v=3';
 import { canWrite } from './permissions.js?v=2';

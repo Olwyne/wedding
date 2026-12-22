@@ -1,7 +1,7 @@
 import { confirmDialog } from './ui-confirm.js?v=2';
 import { showToast } from './ui-toast.js?v=2';
 import { db } from '../firebase-init.js';
-import { collection, getDocs, doc, arrayUnion, arrayRemove } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+import { collection, getDocs, doc, arrayUnion, arrayRemove } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { addDoc, updateDoc, deleteDoc } from './audit.js?v=2';
 import { loadGuests } from './guests.js?v=14';
 import { canWrite } from './permissions.js?v=2';

@@ -1,6 +1,6 @@
 import { showToast } from './ui-toast.js?v=2';
 import { db, auth } from '../firebase-init.js';
-import { doc, getDoc } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+import { doc, getDoc } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { updateDoc } from './audit.js?v=2';
 import { openAccountPanel } from './account.js?v=2';
 import { ensurePreviewToken } from './users.js?v=11';

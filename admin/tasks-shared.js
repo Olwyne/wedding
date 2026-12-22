@@ -1,5 +1,5 @@
 import { db } from '../firebase-init.js';
-import { collection, getDocs, doc, query, orderBy } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+import { collection, getDocs, doc, query, orderBy } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { addDoc, updateDoc } from './audit.js?v=2';
 import { loadGuests } from './guests.js?v=14';
 import { loadVendors } from './vendors.js?v=20';

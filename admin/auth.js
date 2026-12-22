@@ -1,8 +1,8 @@
 import { auth } from '../firebase-init.js';
-import { signInWithEmailAndPassword, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
+import { signInWithEmailAndPassword, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { loadPermissions } from './permissions.js?v=2';
 import { db } from '../firebase-init.js';
-import { doc, updateDoc } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+import { doc, updateDoc } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 export function initAuth({ onSignedIn, onSignedOut }) {
   const loginScreen = document.getElementById('login-screen');
